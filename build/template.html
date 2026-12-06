@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<!--
+  Säkerhet: sidan får bara hämta röstmodeller från Hugging Face (huggingface.co / hf.co).
+  All annan nätverkstrafik är blockerad. Texten du klistrar in bearbetas bara i den här webbläsaren.
+-->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co%%CSP_EXTRA%%; media-src blob:; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uppläsaren</title>
+<style>
+  :root{--bg:#FBF6E9;--panel:#fff;--ink:#1F2937;--muted:#6B7280;--accent:#2563EB;--word:#FFD166;--sent:#E3EEFF;
+        --fs:22px;--font:Verdana,Tahoma,sans-serif}
+  *{box-sizing:border-box;scrollbar-width:none} *::-webkit-scrollbar{display:none}
+  html,body{height:100%;margin:0}
+  body{background:var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column}
+  header{display:flex;align-items:center;gap:14px;padding:12px 20px 4px;flex-wrap:wrap}
+  h1{font-size:22px;margin:0}
+  .badge{font-size:13px;color:#047857;background:#E7F6EF;border:1px solid #B7E4CF;padding:4px 10px;border-radius:999px}
+  #status{margin-left:auto;font-size:14px;color:var(--muted)}
+  .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 20px}
+  button,select{font:inherit;font-size:16px;border-radius:10px;border:1px solid #D6D3CB;background:var(--panel);color:var(--ink);padding:9px 14px;cursor:pointer}
+  button:hover{border-color:#A8A29E}
+  button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #93C5FD;outline-offset:2px}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  #play{background:var(--accent);color:#fff;border-color:var(--accent);min-width:150px;font-weight:600}
+  .group{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid #E7E2D6;border-radius:12px;padding:5px 10px;font-size:15px}
+  input[type=range]{width:130px;accent-color:var(--accent)}
+  #rateVal{min-width:44px;font-variant-numeric:tabular-nums}
+  select{max-width:260px;padding:6px 8px}
+  .note{margin:0 20px 8px;padding:12px 14px;border-radius:12px;font-size:15px;line-height:1.5;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .note.info{background:#EEF4FF;border:1px solid #C7D7FE;color:#1E3A8A}
+  .note.warn{background:#FFF4E5;border:1px solid #FED7AA;color:#9A3412}
+  .note button{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
+  .bar{flex-basis:100%;height:10px;background:#DBE4FF;border-radius:999px;overflow:hidden}
+  .bar>div{height:100%;width:0;background:var(--accent);transition:width .2s}
+  main{flex:1;min-height:0;padding:4px 20px 12px;display:flex}
+  .sheet{flex:1;overflow:auto;background:var(--panel);border:1px solid #E7E2D6;border-radius:14px;padding:24px 28px}
+  textarea.sheet{resize:none;width:100%;color:var(--ink)}
+  textarea.sheet,#reader{font-family:var(--font);font-size:var(--fs);line-height:1.8;letter-spacing:.02em;word-spacing:.08em}
+  #reader{white-space:pre-wrap;overflow-wrap:anywhere}
+  #reader .w{border-radius:4px;cursor:pointer}
+  #reader .w:hover{background:#F1F5F9}
+  #reader .w.sent{background:var(--sent)}
+  #reader .w.cur{background:var(--word);box-shadow:0 0 0 2px var(--word)}
+  .lex{margin:0 20px 8px;padding:12px 14px;border-radius:12px;background:var(--panel);border:1px solid #E7E2D6;font-size:15px}
+  .lexHead{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px}
+  .muted{color:var(--muted)}
+  .lexRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+  .lexRow input{font:inherit;font-size:16px;padding:8px 10px;border-radius:10px;border:1px solid #D6D3CB;min-width:0;width:220px}
+  .lexItem{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #F0EDE6}
+  .lexItem .w1{min-width:140px;font-weight:600} .lexItem .w2{flex:1}
+  .lexItem button{padding:6px 10px;font-size:14px}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
+  .hbtn{padding:6px 12px;font-size:14px}
+  #status{margin-left:auto}
+  .dlg{max-width:600px;width:calc(100% - 40px);border:1px solid #E7E2D6;border-radius:16px;padding:22px 26px;color:var(--ink);background:var(--panel);font-size:16px;line-height:1.55}
+  .dlg::backdrop{background:rgba(31,41,55,.35)}
+  .dlg h2{margin:0 0 10px;font-size:22px} .dlg h3{margin:16px 0 4px;font-size:16px}
+  .dlg ul{padding-left:22px;margin:6px 0}
+  .dlgBtns{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+  [hidden]{display:none!important}
+  details{margin:0 20px 14px;font-size:15px}
+  summary{cursor:pointer;color:var(--muted);padding:4px 0}
+  details ul{line-height:1.7;margin:6px 0 0;padding-left:22px}
+  kbd{background:#F3F4F6;border:1px solid #D1D5DB;border-bottom-width:2px;border-radius:5px;padding:1px 6px;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🔊 Uppläsaren</h1>
+  <span class="badge" title="Texten bearbetas bara i den här webbläsaren. Sidan får bara hämta röstmodeller.">🔒 Lokalt: texten lämnar aldrig datorn</span>
+  <span id="status">Startar…</span>
+  <button id="schoolBtn" class="hbtn">🏫 För skolor</button>
+  <button id="aboutBtn" class="hbtn">ℹ️ Om och källor</button>
+</header>
+<div class="toolbar">
+  <button id="play" title="Ctrl+Enter" disabled>▶ Läs upp</button>
+  <button id="stop" title="Esc">⏹ Stopp</button>
+  <div class="group"><label for="rate">Hastighet</label>
+    <input type="range" id="rate" min="0.6" max="1.6" step="0.05" value="1"><span id="rateVal">1.00×</span></div>
+  <div class="group"><label for="voice">Röst</label><select id="voice"></select></div>
+  <div class="group"><button id="smaller" title="Mindre text">A−</button><button id="bigger" title="Större text">A+</button>
+    <button id="font">Typsnitt</button></div>
+  <button id="edit">✎ Redigera text</button>
+  <button id="clear">🗑 Rensa</button>
+  <button id="lexBtn" aria-expanded="false">📖 Uttal</button>
+</div>
+<div id="lex" class="lex" hidden>
+  <div class="lexHead">
+    <b>Egen uttalslista</b>
+    <span class="muted">Skriv ordet och hur det ska låta. Tryck 🔊 för att höra. Listan sparas bara i den här webbläsaren.</span>
+  </div>
+  <div class="lexRow">
+    <input id="lexWord" placeholder="Ord, t.ex. Nguyen" autocomplete="off" spellcheck="false">
+    <span>→</span>
+    <input id="lexSay" placeholder="Låter som, t.ex. Ngujen" autocomplete="off" spellcheck="false">
+    <button id="lexTry">🔊 Testa</button>
+    <button id="lexAdd" class="primary">＋ Lägg till</button>
+  </div>
+  <div id="lexList"></div>
+</div>
+<div id="dl" class="note info" hidden>
+  <span id="dlText"></span>
+  <button id="dlBtn">⬇ Ladda ner rösten</button>
+  <div class="bar" id="dlBar" hidden><div></div></div>
+</div>
+<div id="warn" class="note warn" hidden></div>
+<dialog id="schoolDlg" class="dlg">
+  <h2>Uppläsaren för hela skolan</h2>
+  <p>Vill ni använda Uppläsaren på hela skolan? Vi tar fram en skollicens med:</p>
+  <ul>
+    <li>Uppläsaren förinstallerad på skolans datorer och Chromebooks</li>
+    <li>En gemensam uttalslista för elevnamn och ämnesord</li>
+    <li>Faktura till skolan</li>
+  </ul>
+  <p>Vi behandlar inga elevuppgifter. Texten lämnar aldrig datorn.</p>
+  <div class="dlgBtns">
+    <button id="schoolMail" class="primary">✉ Skicka intresseanmälan</button>
+    <button class="dlgClose">Stäng</button>
+  </div>
+</dialog>
+<dialog id="aboutDlg" class="dlg">
+  <h2>Om Uppläsaren</h2>
+  <h3>Integritet</h3>
+  <p>Texten du klistrar in bearbetas bara i din webbläsare. Den skickas aldrig någonstans och sparas inte. Sidan får bara hämta röstmodeller, från sin egen webbplats eller från Hugging Face. All annan nätverkstrafik är spärrad.</p>
+  <p id="statsInfo">Vi räknar anonymt hur många som öppnar sidan och startar en uppläsning. Ingen text, inga kakor och inget som visar vem du är skickas.</p>
+  <h3>Byggd med fri programvara</h3>
+  <ul>
+    <li><b>Piper</b> (röstmotor, MIT) och svenska röster från Piper-projektet: NST (CC0), Alma (CC BY 4.0) och Lisa (MIT)</li>
+    <li><b>espeak-ng</b> och <b>piper-phonemize</b> (uttal, GPL-3.0)</li>
+    <li><b>ONNX Runtime Web</b> (Microsoft, MIT)</li>
+    <li><b>Folkets lexikon</b> (Viggo Kann och Joachim Hollman, KTH) via ipa-dict, uttalsordlista under CC BY-SA 2.5. Vår bearbetade ordlista delas under samma licens.</li>
+  </ul>
+  <p>Uppläsaren är fri programvara under GPL-3.0.</p>
+  <div class="dlgBtns">
+    <button id="sourceBtn" class="primary">Källkod på GitHub</button>
+    <button class="dlgClose">Stäng</button>
+  </div>
+</dialog>
+<main>
+  <textarea id="input" class="sheet" spellcheck="false" autocomplete="off"
+    placeholder="Klistra in elevens text här (Ctrl+V) och tryck på ▶ Läs upp.&#10;&#10;Tips: markera en del av texten innan du trycker för att börja läsa just där."></textarea>
+  <div id="reader" class="sheet" hidden tabindex="0"></div>
+</main>
+<details>
+  <summary>Så här fungerar det, kortkommandon och säkerhet</summary>
+  <ul>
+    <li>Ordet som läses lyses upp i gult och meningen i blått. <b>Klicka på ett ord</b> för att läsa därifrån.</li>
+    <li><kbd>Ctrl</kbd>+<kbd>Enter</kbd> läser upp eller pausar, <kbd>Mellanslag</kbd> pausar i läsläget och <kbd>Esc</kbd> stoppar.</li>
+    <li><b>Säkerhet:</b> rösten körs i den här webbläsaren. Sidan får bara hämta röstmodeller, och all annan nätverkstrafik är spärrad. Texten skickas aldrig någonstans och sparas inte.</li>
+    <li>Rösten laddas ner en gång (ca 60 MB) och sparas sedan i webbläsaren. Efter det fungerar uppläsningen utan internet.</li>
+    <li>Kontrollera det själv: stäng av wifi och läs upp en text.</li>
+  </ul>
+</details>
+
+<script type="application/octet-stream" id="b-ort-js">%%ORT_JS%%</script>
+<script type="application/octet-stream" id="b-ort-wasm">%%ORT_WASM_GZ%%</script>
+<script type="application/octet-stream" id="b-ph-wasm">%%PH_WASM_GZ%%</script>
+<script type="application/octet-stream" id="b-espeak">%%ESPEAK_GZ%%</script>
+<script type="application/octet-stream" id="b-lex">%%LEX_GZ%%</script>
+<script type="text/plain" id="ph-src">%%PH_JS%%</script>
+<script type="text/plain" id="worker-src">// Röstmotorn: körs i en egen tråd så att skärmen inte fryser medan nästa mening räknas ut.
+let ORT = null, mkPhon = null;
+let phModule = null, espeak = null, L = null, session = null, cfg = null;
+async function phonemeIdsBatch(texts, espeakVoice) {
+  return new Promise((resolve, reject) => {
+    const lines = [];
+    mkPhon({
+      instantiateWasm: (imports, cb) => { WebAssembly.instantiate(phModule, imports).then(inst => cb(inst)); return {}; },
+      getPreloadedPackage: () => espeak.buffer.slice(0),
+      print: line => { try { lines.push(JSON.parse(line).phoneme_ids); } catch (e) {} },
+      printErr: () => {},
+    }).then(m => {
+      try { m.callMain(['-l', espeakVoice, '--input', JSON.stringify(texts.map(text => ({text}))), '--espeak_data', '/espeak-ng-data']); }
+      catch (e) { /* exit() från programmet */ }
+      if (lines.length === texts.length) resolve(lines); else reject(new Error('Fonemisering misslyckades'));
+    }, reject);
+  });
+}
+const phonemeIds = async (text, ev) => (await phonemeIdsBatch([text], ev))[0];
+
+// ---------- uttal ----------
+// Svensk uttalsordlista (ipa-dict / Folkets lexikon, CC BY-SA). "="-ord uttalar espeak redan rätt.
+const VOW = /[aeiouyøœɑɔɛɪɵʉʊə]+/g;
+const syllables = ipa => (ipa.match(VOW) || []).length;
+const SUF = [['arnas','aɳas'],['ernas','əɳas'],['ornas','ʊɳas'],['arna','aɳa'],['erna','əɳa'],['orna','ʊɳa'],['ande','andə'],['ende','əndə'],
+             ['ens','əns'],['ets','əts'],['ade','adə'],['de','də'],['ar','ar'],['er','ər'],['or','ʊr'],['et','ət'],['en','ən'],['na','na'],
+             ['ns','ns'],['ts','ts'],['at','at'],['t','t'],['s','s'],['n','n'],['a','a'],['r','r']];
+const STRIP_OK = new Set(['or','orna','ornas','ar','arna','arnas','er','erna','ernas']);
+function dictIpa(w, L) { if (BUILTIN_IPA[w]) return BUILTIN_IPA[w]; const e = L.get(w); return e === undefined ? null : (e[0] === '=' ? e.slice(1) : e); }
+const isFix = (w, L) => !!BUILTIN_IPA[w] || (L.has(w) && L.get(w)[0] !== '=');
+function stemIpa(w, L) {
+  for (const [suf, sipa] of SUF) {
+    if (!w.endsWith(suf)) continue;
+    const base = w.slice(0, -suf.length); if (base.length < 3) continue;
+    for (const [cand, strip] of [[base, false], [base + 'a', true], [base + 'e', true], [base + base.slice(-1), false]]) {
+      if (strip && !STRIP_OK.has(suf)) continue;
+      let ipa = dictIpa(cand, L); if (!ipa) continue;
+      if (syllables(ipa) < 2) return null;              // enstaviga: låt espeak sköta det
+      if (strip) ipa = ipa.replace(/[aɛəeɪ]ː?$/, '');
+      return ipa + sipa;
+    }
+  }
+  return null;
+}
+function compoundIpa(w, L) {
+  for (let i = w.length - 3; i >= 3; i--) {
+    const head = w.slice(0, i), tail = w.slice(i);
+    let h = dictIpa(head, L), hw = head;
+    if (!h && head.endsWith('s') && head.length > 3) { hw = head.slice(0, -1); h = dictIpa(hw, L); if (h) h += 's'; }
+    if (!h) continue;
+    const tStem = !L.has(tail) && !BUILTIN_IPA[tail];
+    const t = dictIpa(tail, L) || stemIpa(tail, L);
+    if (!t) continue;
+    if (!(isFix(hw, L) || isFix(tail, L) || (tStem && syllables(t) >= 2))) return null;   // espeak klarar resten
+    return h + t.replace(/ˈ/g, 'ˌ');
+  }
+  return null;
+}
+function resolveWord(w, L) {
+  if (BUILTIN_IPA[w]) return BUILTIN_IPA[w];
+  if (L.has(w)) { const e = L.get(w); return e[0] === '=' ? null : e; }
+  return stemIpa(w, L) || compoundIpa(w, L);
+}
+// Ord som espeak uttalar fel på svenska. Rätt uttal anges med espeaks svenska ljudtecken.
+const BUILTIN_IPA = {
+  'varsam':'vˈɑːʂam','varsamt':'vˈɑːʂamt','varsamma':'vˈɑːʂama','spaghetti':'spaɡˈɛtːɪ','spaghettin':'spaɡˈɛtːɪn',
+  'spagetti':'spaɡˈɛtːɪ','spagettin':'spaɡˈɛtːɪn','spaghettis':'spaɡˈɛtːɪs','spagettis':'spaɡˈɛtːɪs','spaghettisås':'spaɡˈɛtːɪsˌoːs','spagettisås':'spaɡˈɛtːɪsˌoːs',
+  'broccoli':'brˈɔkːɔlɪ','broccolin':'brˈɔkːɔlɪn','zucchini':'sɵkˈiːnɪ','zucchinin':'sɵkˈiːnɪn','risotto':'rɪsˈɔtːʊ','risotton':'rɪsˈɔtːʊn',
+  'lasagne':'lasˈanjə','lasagnen':'lasˈanjən','gratäng':'ɡratˈɛŋ','gratängen':'ɡratˈɛŋən','croissant':'krɔasˈaŋ','croissanter':'krɔasˈaŋər',
+  'yoghurt':'jˈoːɡɵʈ','yoghurten':'jˈoːɡɵʈən','nougat':'nˈuːɡat','marinad':'marɪnˈɑːd','marinaden':'marɪnˈɑːdən',
+  'avokado':'avʊkˈɑːdʊ','avokadon':'avʊkˈɑːdʊn','vanilj':'vanˈɪlj','kanel':'kanˈeːl','gelatin':'ɧɛlatˈiːn','oregano':'ʊrˈeːɡanʊ',
+  'basilika':'basˈiːlɪka','chorizo':'ɕʊrˈiːsʊ','hamburgare':'hˈambɵrjarə','ketchup':'kˈɛtɕɵp','majonnäs':'majɔnˈɛːs','majonnäsen':'majɔnˈɛːsən',
+  'köttbullar':'ɕˈœtbɵlar','köttbullarna':'ɕˈœtbɵlarna','hygien':'hyɡɪˈeːn','hygienen':'hyɡɪˈeːnən','kolhydrater':'kˈoːlhydrˌɑːtər',
+  'kalcium':'kˈalsɪɵm','fibrer':'fˈiːbrər','grader':'ɡrˈɑːdər','matsked':'mˈɑːtɧeːd','matskedar':'mˈɑːtɧeːdar','tesked':'tˈeːɧeːd','teskedar':'tˈeːɧeːdar',
+  'reducera':'rɛdɵsˈeːra','allergi':'alɛrɡˈiː','allergier':'alɛrɡˈiːər','vegetarisk':'vɛɡɛtˈɑːrɪsk','vegan':'vɛɡˈɑːn',
+  'bakterier':'baktˈeːrɪər','bakterierna':'baktˈeːrɪəɳa','salmonella':'salmʊnˈɛla','eleven':'ɛlˈeːvən','elev':'ɛlˈeːv','elever':'ɛlˈeːvər',
+  'eleverna':'ɛlˈeːvəɳa','elevens':'ɛlˈeːvəns','resonerar':'rɛsʊnˈeːrar','resonera':'rɛsʊnˈeːra','utvecklat':'ˈʉːtvɛklat',
+  'välutvecklat':'vˈɛːlʉːtvɛklat','laktos':'laktˈoːs','blanchera':'blaŋɧˈeːra','kastrull':'kastrˈɵl','kastrullen':'kastrˈɵlən',
+  'tortilla':'tɔʈˈɪlja','tortillas':'tɔʈˈɪljas','guacamole':'ɡwakamˈoːlə','quiche':'kˈiːʃ','baguette':'baɡˈɛt','müsli':'mˈyːslɪ',
+  'curry':'kˈɵry','nachos':'nˈatɕʊs','chili':'ɕˈiːlɪ','wok':'vˈɔk','champinjoner':'ɧampɪnjˈuːnər','buljong':'bɵljˈɔŋ',
+  'klimat':'klɪmˈɑːt','klimatet':'klɪmˈɑːtət','klimatets':'klɪmˈɑːtəts','spontan':'spɔntˈɑːn','spontant':'spɔntˈɑːnt','spontana':'spɔntˈɑːna',
+  'second hand':'sˈɛkɔnd hˈɛnd',
+  'noggrann':'nˈʊɡran','noggrant':'nˈʊɡrant','noggranna':'nˈʊɡrana','noggrannhet':'nˈʊɡranhˌeːt','noggrannare':'nˈʊɡranarə',
+  'förkläde':'fˈœːrklˌɛːdə','förklädet':'fˈœːrklˌɛːdət','förkläden':'fˈœːrklˌɛːdən','förklädena':'fˈœːrklˌɛːdəna',
+  'dolt':'dˈʊlt',
+  'impuls':'ɪmpˈɵls','impulsen':'ɪmpˈɵlsən','impulser':'ɪmpˈɵlsər','impulserna':'ɪmpˈɵlsəɳa','impulsiv':'ɪmpɵlsˈiːv','impulsivt':'ɪmpɵlsˈiːvt','impulsiva':'ɪmpɵlsˈiːva',
+  'impulsköp':'ɪmpˈɵlsɕˌøːp','impulsköpet':'ɪmpˈɵlsɕˌøːpət','impulsköpen':'ɪmpˈɵlsɕˌøːpən','impulsköpa':'ɪmpˈɵlsɕˌøːpa','impulsköper':'ɪmpˈɵlsɕˌøːpər','impulsköpte':'ɪmpˈɵlsɕˌøːptə','impulsköpt':'ɪmpˈɵlsɕˌøːpt',
+  'influencer':'ˈɪnflɵənsər','influencers':'ˈɪnflɵənsəʂ','influencern':'ˈɪnflɵənsəɳ','influencerns':'ˈɪnflɵənsəɳs','influencerna':'ˈɪnflɵənsəɳa','influencernas':'ˈɪnflɵənsəɳas',
+  'streaming':'strˈiːmɪŋ','streama':'strˈiːma','streamar':'strˈiːmar','podcast':'pˈɔdkɑːst','podcasten':'pˈɔdkɑːstən','podcasts':'pˈɔdkɑːsts','gaming':'ɡˈɛjmɪŋ',
+  'shopping':'ɧˈɔpɪŋ','shoppa':'ɧˈɔpa','shoppar':'ɧˈɔpar','shoppade':'ɧˈɔpadə','online':'ˈɔnlajn','budget':'bˈɵdjət','budgeten':'bˈɵdjətən','budgetar':'bˈɵdjətar',
+  'snacks':'snˈɛks','chips':'ɕˈɪps','chipsen':'ɕˈɪpsən','popcorn':'pˈɔpkɔɳ','smoothie':'smˈuːdɪ','smoothies':'smˈuːdɪs','brunch':'brˈanɧ','cookies':'kˈʊkɪs',
+  'muffins':'mˈafɪns','muffin':'mˈafɪn','cheesecake':'ɕˈiːskɛjk','pancakes':'pˈɛnkɛjks','wrap':'rˈɛp','wraps':'rˈɛps','take away':'tˈɛjk ɛvˈɛj','takeaway':'tˈɛjkɛvˌɛj',
+  'fast food':'fˈɑːst fˈuːd','fast fashion':'fˈɑːst fˈɛɧən','design':'dɪsˈajn','designen':'dɪsˈajnən','designer':'dɪsˈajnər','designade':'dɪsˈajnadə',
+  'sponsor':'spˈɔnsɔr','sponsra':'spɔnsˈuːra','sponsrar':'spɔnsˈuːrar','sponsrad':'spɔnsˈuːrad','sponsrat':'spɔnsˈuːrat','sponsrade':'spɔnsˈuːradə','second-hand':'sˈɛkɔnd hˈɛnd','secondhand':'sˈɛkɔndhˌɛnd',
+};
+const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const wordRe = list => new RegExp('(?<![\\p{L}\\p{N}])(' + list.map(escRe).sort((a, b) => b.length - a.length).join('|') + ')(?![\\p{L}\\p{N}])', 'giu');
+function applyUserLex(t, userLex) {
+  const list = (userLex || []).filter(e => e.word && e.say);
+  if (!list.length) return t;
+  const map = new Map(list.map(e => [e.word.toLowerCase(), e.say]));
+  return t.replace(wordRe(list.map(e => e.word)), m => map.get(m.toLowerCase()) || m);
+}
+const PHRASE_KEYS = Object.keys(BUILTIN_IPA).filter(k => /[ -]/.test(k));
+const TOK = new RegExp('(?<![\\p{L}\\p{N}])(?:' + PHRASE_KEYS.map(escRe).join('|') + ')(?![\\p{L}\\p{N}])|\\p{L}+', 'giu');
+async function textToIds(t, userLex) {
+  t = applyUserLex(t, userLex);
+  const idMap = cfg.phoneme_id_map || {};
+  const ev = (cfg.espeak && cfg.espeak.voice) || 'sv';
+  const one = ch => idMap[ch] ? [].concat(idMap[ch])[0] : null;
+  const ipaIds = ipa => { const out = []; for (const ch of ipa) { const id = one(ch); if (id == null) return null; out.push(id, 0); } return out; };
+  const segs = []; let last = 0, m; TOK.lastIndex = 0;
+  // espeak tappar skiljetecken i början av en bit text, så de läggs till för sig (t.ex. kommat i "redskapen, köksredskap")
+  const pushText = x => {
+    const k = x.search(/[\p{L}\p{N}]/u);
+    if (k > 0 && /\S/.test(x.slice(0, k))) { segs.push({text: x.slice(0, k)}); x = x.slice(k); }
+    segs.push({text: x});
+  };
+  while ((m = TOK.exec(t))) {
+    const ipa = resolveWord(m[0].toLowerCase(), L); if (!ipa) continue;
+    const ids = ipaIds(ipa); if (!ids) continue;
+    if (m.index > last) pushText(t.slice(last, m.index));
+    segs.push({ids}); last = m.index + m[0].length;
+  }
+  if (last < t.length) pushText(t.slice(last));
+  const need = segs.filter(s => s.text !== undefined && /[\p{L}\p{N}]/u.test(s.text));
+  if (need.length) { const res = await phonemeIdsBatch(need.map(s => s.text), ev); need.forEach((s, i) => { s.esp = res[i]; }); }
+  const space = one(' ') != null ? [one(' '), 0] : [];
+  const out = [];
+  for (const s of segs) {
+    let part = [], glue = true;
+    if (s.ids) part = s.ids;
+    else if (s.esp) part = s.esp.slice(2, s.esp.length - 1);
+    else { for (const ch of s.text.trim()) { const id = one(ch); if (id != null) part.push(id, 0); } glue = false; }
+    const sp = space[0];
+    while (part.length >= 2 && part[0] === sp) part = part.slice(2);                          // inga dubbla mellanslag
+    while (part.length >= 2 && part[part.length - 2] === sp) part = part.slice(0, -2);
+    if (!part.length) continue;
+    if (out.length && glue && space.length && out[out.length - 2] !== sp) out.push(...space);
+    out.push(...part);
+  }
+  return [one('^') ?? 1, 0, ...out, one('$') ?? 2];
+}
+
+
+async function synthesize(text, userLex) {
+const ids = await textToIds(text, userLex);
+const inf = cfg.inference || {};
+const feeds = {
+  input: new ORT.Tensor('int64', BigInt64Array.from(ids, BigInt), [1, ids.length]),
+  input_lengths: new ORT.Tensor('int64', BigInt64Array.from([BigInt(ids.length)]), [1]),
+  scales: new ORT.Tensor('float32', Float32Array.from([inf.noise_scale ?? 0.667, inf.length_scale ?? 1, inf.noise_w ?? 0.8]), [3]),
+  sid: new ORT.Tensor('int64', BigInt64Array.from([0n]), [1]),
+};
+const use = {}; for (const n of session.inputNames) if (feeds[n]) use[n] = feeds[n];
+const out = await session.run(use);
+return {pcm: new Float32Array(out[session.outputNames[0]].data), sr: (cfg.audio && cfg.audio.sample_rate) || 22050};
+}
+self.onmessage = async e => {
+const m = e.data;
+try {
+  if (m.type === 'init') {
+    ORT = self.ort; mkPhon = self.createPiperPhonemize;
+    ORT.env.wasm.wasmBinary = m.ortWasm; ORT.env.wasm.numThreads = 1; ORT.env.wasm.proxy = false;
+    phModule = await WebAssembly.compile(m.phWasm); espeak = m.espeak;
+    L = new Map(Object.entries(JSON.parse(new TextDecoder().decode(m.lex))));
+    self.postMessage({id: m.id, ok: true});
+  } else if (m.type === 'voice') {
+    session = null; cfg = null;
+    session = await ORT.InferenceSession.create(m.onnx, {executionProviders: ['wasm']}); cfg = m.cfg;
+    self.postMessage({id: m.id, ok: true});
+  } else if (m.type === 'synth') {
+    if (!session) throw new Error('Ingen röst');
+    const r = await synthesize(m.text, m.userLex);
+    self.postMessage({id: m.id, ok: true, pcm: r.pcm, sr: r.sr}, [r.pcm.buffer]);
+  } else if (m.type === 'ids') {
+    self.postMessage({id: m.id, ok: true, mine: await textToIds(m.text, m.userLex), raw: await phonemeIds(m.text, 'sv')});
+  }
+} catch (err) { self.postMessage({id: m.id, ok: false, error: String((err && err.message) || err)}); }
+};
+</script>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const input = $('input'), reader = $('reader'), playBtn = $('play'), rate = $('rate'), rateVal = $('rateVal');
+  const voiceSel = $('voice'), statusEl = $('status'), fontBtn = $('font'), warn = $('warn');
+  const dl = $('dl'), dlText = $('dlText'), dlBtn = $('dlBtn'), dlBar = $('dlBar');
+  const HF = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/';
+  const TEST = window.UPPLASAREN_TEST || null;   // används bara vid automatiska tester
+  const CONFIG = %%CONFIG%%;
+  // På webben (http/https) med rösterna uppladdade bredvid sidan: hämta dem därifrån automatiskt. Som lokal fil: Hugging Face.
+  const SELF_HOSTED = CONFIG.voiceSource === 'self' && /^https?:$/.test(location.protocol);
+  // Anonym räkning: bara händelsens namn skickas, aldrig text eller något som identifierar besökaren.
+  function track(event) {
+    if (!CONFIG.statsUrl || !CONFIG.statsKey || (TEST && !TEST.track)) return;
+    try {
+      fetch(CONFIG.statsUrl.replace(/\/$/, '') + '/rest/v1/upplasaren_events', {
+        method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true,
+        headers: {'Content-Type': 'application/json', apikey: CONFIG.statsKey, Authorization: 'Bearer ' + CONFIG.statsKey, Prefer: 'return=minimal'},
+        body: JSON.stringify({event}),
+      }).catch(() => {});
+    } catch (e) {}
+  }
+  let playedOnce = false;
+
+  // ---------- inställningar (aldrig texten) ----------
+  const KEY = 'upplasaren-web-v1';
+  const FONTS = [{name:'Verdana',css:'Verdana, Tahoma, sans-serif'},{name:'Comic Sans',css:'"Comic Sans MS", sans-serif'},
+                 {name:'Standard',css:'"Segoe UI", system-ui, sans-serif'},{name:'Georgia',css:'Georgia, serif'}];
+  let settings = {rate:1, voice:'', size:22, font:0, catalog:null};
+  try { Object.assign(settings, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch (e) {} };
+  const audio = new Audio(); audio.preservesPitch = true;
+  function applyLook() {
+    document.documentElement.style.setProperty('--fs', settings.size + 'px');
+    const f = FONTS[settings.font] || FONTS[0];
+    document.documentElement.style.setProperty('--font', f.css);
+    fontBtn.textContent = 'Typsnitt: ' + f.name;
+    rate.value = settings.rate; rateVal.textContent = Number(settings.rate).toFixed(2) + '×';
+    audio.playbackRate = Number(settings.rate);
+  }
+  applyLook();
+  const showWarn = msg => { warn.hidden = !msg; warn.textContent = msg || ''; };
+
+  // ---------- inbakade motorer ----------
+  const b64 = id => { const s = atob($(id).textContent.trim()); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
+  const gunzip = async u => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  let workerP = null, msgId = 0; const pending = new Map();
+  function engine() {
+    if (!workerP) workerP = (async () => {
+      const [ortWasm, phWasm, espeakData, lex] = await Promise.all([gunzip(b64('b-ort-wasm')), gunzip(b64('b-ph-wasm')), gunzip(b64('b-espeak')), gunzip(b64('b-lex'))]);
+      const js = (code) => URL.createObjectURL(new Blob([code], {type: 'text/javascript'}));
+      const src = new TextDecoder().decode(b64('b-ort-js')) + '\n(function(){\n' + $('ph-src').textContent + '\nself.createPiperPhonemize = createPiperPhonemize;\n})();\n' + $('worker-src').textContent;
+      const w = new Worker(js(src));
+      w.onmessage = e => { const m = e.data, p = pending.get(m.id); if (!p) return; pending.delete(m.id); m.ok ? p.res(m) : p.rej(new Error(m.error)); };
+      w.onerror = e => { pending.forEach(p => p.rej(new Error(e.message || 'Röstmotorn stannade'))); pending.clear(); };
+      const call = (msg, transfer) => new Promise((res, rej) => { const id = ++msgId; pending.set(id, {res, rej}); w.postMessage({...msg, id}, transfer || []); });
+      await call({type: 'init', ortWasm, phWasm, espeak: espeakData, lex}, [ortWasm.buffer, phWasm.buffer, lex.buffer]);
+      return {call};
+    })();
+    return workerP;
+  }
+
+  // ---------- röstmodeller: lagras i webbläsaren (IndexedDB) ----------
+  const DB = new Promise((res, rej) => {
+    const r = indexedDB.open('upplasaren', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('voices');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  const dbOp = (mode, fn) => DB.then(db => new Promise((res, rej) => {
+    const tx = db.transaction('voices', mode); const req = fn(tx.objectStore('voices'));
+    tx.oncomplete = () => res(req && req.result); tx.onerror = () => rej(tx.error);
+  }));
+  const dbGet = k => dbOp('readonly', s => s.get(k));
+  const dbPut = (k, v) => dbOp('readwrite', s => s.put(v, k));
+  const dbKeys = () => dbOp('readonly', s => s.getAllKeys());
+
+  const LABELS = {nst: 'NST', lisa: 'Lisa', alma: 'Alma'};
+  const FALLBACK = [{key: 'sv_SE-nst-medium', name: 'nst', quality: 'medium',
+    onnx: 'sv/sv_SE/nst/medium/sv_SE-nst-medium.onnx', size: 63201294}];
+  let catalog = settings.catalog || FALLBACK;
+
+  async function loadCatalog() {
+    if (TEST && TEST.catalog) { catalog = TEST.catalog; return; }
+    if (SELF_HOSTED) {                      // rösterna ligger på samma webbplats (voices/manifest.json)
+      try {
+        const r = await fetch('voices/manifest.json', {credentials: 'omit', cache: 'no-cache'});
+        const list = await r.json();
+        if (list.length) { catalog = list; settings.selfCatalog = list; save(); return; }
+      } catch (e) { /* offline: rösterna som redan finns i webbläsaren räcker */ }
+      catalog = settings.selfCatalog || catalog; return;
+    }
+    if (settings.catalog) return;          // listan hämtas bara en gång
+    try {
+      const r = await fetch(HF + 'voices.json', {credentials: 'omit', referrerPolicy: 'no-referrer'});
+      const all = await r.json();
+      const sv = Object.entries(all).filter(([k, v]) => (v.language && v.language.code || '').startsWith('sv'))
+        .map(([k, v]) => {
+          const onnx = Object.keys(v.files).find(p => p.endsWith('.onnx'));
+          return {key: k, name: v.name, quality: v.quality, onnx, size: (v.files[onnx] || {}).size_bytes || 0};
+        }).filter(v => v.onnx);
+      if (sv.length) { catalog = sv; settings.catalog = sv; save(); }
+    } catch (e) { /* offline: använd sparad lista */ }
+  }
+  const qualityRank = q => ({high: 0, medium: 1, low: 2, x_low: 3}[q] ?? 4);
+
+  async function fillVoices() {
+    const have = new Set(await dbKeys());
+    catalog.sort((a, b) => a.name.localeCompare(b.name) || qualityRank(a.quality) - qualityRank(b.quality));
+    voiceSel.innerHTML = '';
+    for (const v of catalog) {
+      const o = document.createElement('option'); o.value = v.key;
+      o.textContent = (LABELS[v.name] || v.name) + ' · ' + v.quality + (have.has(v.key) ? '' : ' (ej nedladdad)');
+      voiceSel.appendChild(o);
+    }
+    const pick = catalog.find(v => v.key === settings.voice) || catalog.find(v => have.has(v.key)) ||
+                 catalog.find(v => v.name === 'nst') || catalog[0];
+    if (pick) voiceSel.value = pick.key;
+    return have;
+  }
+
+  let voice = null;   // {key, cfg, session}
+  async function selectVoice() {
+    const key = voiceSel.value; settings.voice = key; save();
+    playBtn.disabled = true; voice = null;
+    const rec = await dbGet(key);
+    const meta = catalog.find(v => v.key === key);
+    if (!rec) {
+      if (SELF_HOSTED && meta && meta.parts) {   // på webben: hämta rösten direkt, utan knapp
+        dl.hidden = false; statusEl.textContent = 'Förbereder rösten…';
+        dlText.textContent = 'Förbereder rösten (bara första gången). Du kan klistra in texten under tiden.';
+        startDownload(); return;
+      }
+      dl.hidden = false; dlBtn.hidden = false; dlBar.hidden = true;
+      const mb = meta && meta.size ? Math.round(meta.size / 1e6) + ' MB' : 'ca 60 MB';
+      dlText.textContent = 'Rösten ”' + (LABELS[meta && meta.name] || key) + '” behöver laddas ner en gång (' + mb + '). Sedan fungerar den utan internet.';
+      statusEl.textContent = 'Rösten behöver laddas ner';
+      return;
+    }
+    dl.hidden = true;
+    statusEl.textContent = 'Startar rösten…';
+    try {
+      const eng = await engine();
+      await synthQueue;
+      await eng.call({type: 'voice', onnx: rec.onnx, cfg: rec.cfg}, [rec.onnx.buffer]);
+      if (voiceSel.value !== key) return;
+      voice = {key, cfg: rec.cfg};
+      playBtn.disabled = false; showWarn('');
+      setState(state === 'idle' ? 'idle' : state);
+    } catch (e) {
+      showWarn('Rösten kunde inte startas (' + (e.message || e) + '). Prova att ladda om sidan.');
+      statusEl.textContent = 'Fel';
+    }
+  }
+
+  async function fetchWithProgress(url, onProgress, expected) {
+    const r = await fetch(url, {credentials: 'omit', referrerPolicy: 'no-referrer'});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const total = Number(r.headers.get('Content-Length')) || expected || 0;
+    const rd = r.body.getReader(); const parts = []; let got = 0;
+    for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); got += value.length; if (total) onProgress(got / total); }
+    const out = new Uint8Array(got); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
+    return out;
+  }
+
+  let downloading = false;
+  async function startDownload() {
+    if (downloading) return; downloading = true;
+    try { await doDownload(); } finally { downloading = false; }
+  }
+  dlBtn.addEventListener('click', startDownload);
+  async function doDownload() {
+    const meta = catalog.find(v => v.key === voiceSel.value); if (!meta) return;
+    dlBtn.hidden = true; dlBar.hidden = false; dlBar.firstElementChild.style.width = '0%';
+    if (!SELF_HOSTED) dlText.textContent = 'Laddar ner rösten… Låt sidan vara öppen.';
+    try {
+      const bar = f => { dlBar.firstElementChild.style.width = (f * 100).toFixed(0) + '%'; };
+      let cfg, onnx;
+      if (meta.parts) {                      // egen webbplats: modellen ligger i delar under 25 MiB
+        cfg = await (await fetch(meta.config, {credentials: 'omit'})).json();
+        const chunks = []; let got = 0;
+        for (const part of meta.parts) {
+          const c = await fetchWithProgress(part.url, f => bar((got + f * part.size) / meta.size), part.size);
+          if (c.length !== part.size) throw new Error('Ofullständig fil');
+          chunks.push(c); got += c.length;
+        }
+        onnx = new Uint8Array(got); let o = 0; for (const c of chunks) { onnx.set(c, o); o += c.length; }
+      } else {
+        const base = TEST && TEST.base ? TEST.base : HF;
+        cfg = await (await fetch(base + meta.onnx + '.json', {credentials: 'omit', referrerPolicy: 'no-referrer'})).json();
+        onnx = await fetchWithProgress(base + meta.onnx, bar, meta.size);
+      }
+      await dbPut(meta.key, {cfg, onnx});
+      track('voice_downloaded');
+      await fillVoices(); voiceSel.value = meta.key;
+      await selectVoice();
+    } catch (e) {
+      dlBtn.hidden = false; dlBar.hidden = true;
+      dlText.textContent = 'Rösten kunde inte hämtas (' + (e.message || e) + '). Kontrollera internet och försök igen.';
+    }
+  }
+  voiceSel.addEventListener('change', async () => { const wasPlaying = state === 'playing'; stop(); await selectVoice(); if (wasPlaying && voice) restartHere(); });
+
+  // ---------- syntes ----------
+  function wavBlob(samples, sr) {
+    let peak = 0; for (let i = 0; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]));
+    const gain = peak > 0.01 ? Math.min(1 / peak, 4) * 0.95 : 1;
+    const buf = new ArrayBuffer(44 + samples.length * 2), dv = new DataView(buf);
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, 'RIFF'); dv.setUint32(4, 36 + samples.length * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+    dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, sr, true);
+    dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, 'data'); dv.setUint32(40, samples.length * 2, true);
+    for (let i = 0; i < samples.length; i++) dv.setInt16(44 + i * 2, Math.max(-1, Math.min(1, samples[i] * gain)) * 32767, true);
+    return new Blob([buf], {type: 'audio/wav'});
+  }
+  // ---------- egen uttalslista (sparas bara i webbläsaren) ----------
+  const LEX_KEY = 'upplasaren-uttal-v1';
+  let userLex = [];
+  try { userLex = JSON.parse(localStorage.getItem(LEX_KEY)) || []; } catch (e) {}
+  const saveLex = () => { try { localStorage.setItem(LEX_KEY, JSON.stringify(userLex)); } catch (e) {} };
+
+  let synthQueue = Promise.resolve();
+  function synth(t) {           // en syntes i taget, i röstmotorns egen tråd
+    const job = synthQueue.then(async () => {
+      const eng = await engine(); if (!voice) throw new Error('Ingen röst');
+      const r = await eng.call({type: 'synth', text: t, userLex});
+      return URL.createObjectURL(wavBlob(r.pcm, r.sr));
+    });
+    synthQueue = job.catch(() => {});
+    return job;
+  }
+
+  // ---------- text → läsvy ----------
+  let text = '', words = [], spans = [];
+  function buildReader() {
+    text = input.value; words = []; spans = []; reader.textContent = ''; clearCache();
+    const frag = document.createDocumentFragment(); const re = /\S+/g; let m, last = 0;
+    while ((m = re.exec(text))) {
+      if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+      const sp = document.createElement('span'); sp.className = 'w'; sp.textContent = m[0]; sp.dataset.i = words.length;
+      words.push({start: m.index, end: m.index + m[0].length}); spans.push(sp); frag.appendChild(sp);
+      last = m.index + m[0].length;
+    }
+    if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+    reader.appendChild(frag);
+  }
+  function wordAt(idx) { let lo = 0, hi = words.length - 1, a = -1;
+    while (lo <= hi) { const mid = (lo + hi) >> 1; if (words[mid].start <= idx) { a = mid; lo = mid + 1; } else hi = mid - 1; } return a; }
+  const skipWs = i => { while (i < text.length && /\s/.test(text[i])) i++; return i; };
+  function sentenceEnd(from) {
+    const re = /[.!?…]+["”’»)\]]*(?=\s)|\n/g; re.lastIndex = from; const m = re.exec(text);
+    let end = m ? m.index + m[0].length : text.length;
+    if (end - from > 300) { const sp = text.lastIndexOf(' ', from + 300); if (sp > from) end = sp; }
+    return end;
+  }
+  function chunkAt(p) { p = skipWs(p); return p >= text.length ? null : {p, end: sentenceEnd(p)}; }
+
+  // ---------- markering ----------
+  let curSpan = null, sentSpans = [];
+  function highlightWord(i) {
+    if (curSpan && curSpan === spans[i]) return;
+    if (curSpan) curSpan.classList.remove('cur');
+    curSpan = i >= 0 ? spans[i] : null; if (!curSpan) return;
+    curSpan.classList.add('cur');
+    const r = curSpan.getBoundingClientRect(), c = reader.getBoundingClientRect();
+    follow(r, c);
+  }
+  // Låt texten rulla med: håll raden som läses ungefär en tredjedel ner i läsrutan.
+  let userScrollUntil = 0, autoScrolling = false;
+  let lastLineTop = null;
+  function follow(r, c) {
+    if (Date.now() < userScrollUntil) return;
+    const top = Math.max(c.top, 0), bottom = Math.min(c.bottom, window.innerHeight);
+    const visible = bottom - top; if (visible <= 0) return;
+    const lineTop = r.top - c.top + reader.scrollTop;            // radens läge i texten
+    const onScreen = r.top >= top && r.bottom <= bottom;
+    if (onScreen && lastLineTop !== null && Math.abs(lineTop - lastLineTop) < 4) return;   // samma rad
+    lastLineTop = lineTop;
+    const target = lineTop - (top - c.top) - visible * 0.3;       // raden ca 30 % ner
+    reader.scrollTo({top: Math.max(0, target), behavior: 'smooth'});
+  }
+
+  function markSentence(a, b) {
+    sentSpans.forEach(s => s.classList.remove('sent')); sentSpans = [];
+    for (let i = Math.max(0, wordAt(a)); i < words.length && words[i].start < b; i++)
+      if (words[i].end > a) { spans[i].classList.add('sent'); sentSpans.push(spans[i]); }
+  }
+  const clearMarks = () => { highlightWord(-1); markSentence(0, 0); };
+
+  // ---------- förhämtning ----------
+  const cache = new Map();
+  function fetchChunk(c) {
+    const key = c.p + '|' + c.end + '|' + (voice && voice.key);
+    if (!cache.has(key)) { const pr = synth(text.slice(c.p, c.end)); pr.catch(() => cache.delete(key)); cache.set(key, pr); }
+    return cache.get(key);
+  }
+  function clearCache() { cache.forEach(pr => pr.then(u => URL.revokeObjectURL(u)).catch(() => {})); cache.clear(); }
+
+  // ---------- uppspelning ----------
+  let session = 0, state = 'idle', pos = 0;
+  function setState(s, msg) {
+    state = s;
+    playBtn.textContent = s === 'playing' ? '⏸ Paus' : s === 'paused' ? '▶ Fortsätt' : '▶ Läs upp';
+    statusEl.textContent = msg || (s === 'playing' ? 'Läser upp…' : s === 'paused' ? 'Pausad' :
+      (!voice ? statusEl.textContent : text.trim() ? 'Klar. Klicka på ett ord för att läsa därifrån' : 'Klistra in en text för att börja'));
+  }
+  let chunkSeq = 0;                // bara den senaste meningens loop får flytta markeringen
+  async function playChunk(p, my) {
+    const c = chunkAt(p);
+    if (!c) { pos = 0; clearMarks(); setState('idle'); return; }
+    pos = c.p; markSentence(c.p, c.end); highlightWord(wordAt(c.p));
+    let url;
+    const slow = setTimeout(() => { if (my === session) statusEl.textContent = 'Förbereder rösten…'; }, 400);
+    try { url = await fetchChunk(c); }
+    catch (e) { clearTimeout(slow); if (my === session) setState('idle', 'Kunde inte läsa upp: ' + (e.message || e)); return; }
+    clearTimeout(slow);
+    if (my !== session) return;
+    statusEl.textContent = 'Läser upp…';
+    const next = chunkAt(c.end); if (next) fetchChunk(next);
+
+    const ws = []; let total = 0;
+    for (let i = Math.max(0, wordAt(c.p)); i < words.length && words[i].start < c.end; i++) {
+      const t = text.slice(words[i].start, words[i].end);
+      ws.push({i, at: total}); total += t.length + 1 + (/[,;:]$/.test(t) ? 3 : 0) + (/[.!?…]$/.test(t) ? 4 : 0);
+    }
+    const ct = ++chunkSeq;
+    audio.src = url; audio.playbackRate = Number(settings.rate);
+    audio.onended = () => { if (my === session) playChunk(c.end, my); };
+    try { await audio.play(); } catch (e) { if (my === session) setState('paused'); return; }
+    const tick = () => {
+      if (my !== session || ct !== chunkSeq) return;
+      if (!audio.paused && audio.duration) {
+        const lead = 0.1, d = Math.max(0.1, audio.duration - lead * 2);
+        const f = Math.min(0.999, Math.max(0, (audio.currentTime - lead) / d)) * total;
+        let k = 0; while (k + 1 < ws.length && ws[k + 1].at <= f) k++;
+        if (ws[k]) { highlightWord(ws[k].i); pos = words[ws[k].i].start; }
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+  function startAt(p) {
+    if (!playedOnce && voice) { playedOnce = true; track('play'); }
+    if (!voice) return;
+    if (input.value !== text) buildReader();
+    if (reader.hidden) { input.hidden = true; reader.hidden = false; reader.focus({preventScroll: true}); }
+    if (!text.trim()) return;
+    const my = ++session; audio.pause(); userScrollUntil = 0; lastLineTop = null;
+    setState('playing'); playChunk(p, my);
+  }
+  function pause() { audio.pause(); setState('paused'); }
+  function resume() { if (audio.src && audio.currentTime < audio.duration) { audio.play(); setState('playing'); } else startAt(pos); }
+  function stop() { session++; audio.pause(); audio.removeAttribute('src'); pos = 0; clearMarks(); setState('idle'); }
+  function showEditor() { stop(); reader.hidden = true; input.hidden = false; input.focus(); }
+  const restartHere = () => { const w = wordAt(pos); startAt(w >= 0 ? words[w].start : pos); };
+
+  playBtn.addEventListener('click', () => {
+    if (state === 'playing') return pause();
+    if (state === 'paused') return resume();
+    let from = 0;
+    if (!input.hidden && input.selectionEnd > input.selectionStart) from = input.selectionStart;
+    startAt(from);
+  });
+  $('stop').addEventListener('click', stop);
+  $('edit').addEventListener('click', showEditor);
+  $('clear').addEventListener('click', () => { stop(); input.value = ''; buildReader(); showEditor(); setState('idle'); });
+  // Rullar hon själv pausas följningen en stund, så att texten inte rycks tillbaka.
+  ['wheel', 'touchmove'].forEach(ev => reader.addEventListener(ev, () => { userScrollUntil = Date.now() + 4000; }, {passive: true}));
+  reader.addEventListener('keydown', e => { if (/^(ArrowUp|ArrowDown|PageUp|PageDown|Home|End)$/.test(e.key)) userScrollUntil = Date.now() + 4000; });
+  reader.addEventListener('click', e => { const sp = e.target.closest('.w'); if (sp) startAt(words[+sp.dataset.i].start); });
+  rate.addEventListener('input', () => { settings.rate = Number(rate.value); applyLook(); });
+  rate.addEventListener('change', save);
+  $('bigger').addEventListener('click', () => { settings.size = Math.min(48, settings.size + 2); applyLook(); save(); });
+  $('smaller').addEventListener('click', () => { settings.size = Math.max(14, settings.size - 2); applyLook(); save(); });
+  fontBtn.addEventListener('click', () => { settings.font = (settings.font + 1) % FONTS.length; applyLook(); save(); });
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); if (!playBtn.disabled) playBtn.click(); }
+    else if (e.key === 'Escape') { e.preventDefault(); stop(); }
+    else if (e.key === ' ' && !reader.hidden && !/^(BUTTON|SELECT|INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) { e.preventDefault(); if (!playBtn.disabled) playBtn.click(); }
+  });
+  window.addEventListener('pagehide', () => audio.pause());
+
+  if (TEST) window.__ids = async t => (await engine()).call({type: 'ids', text: t, userLex});
+
+  // ---------- skollicens och om-ruta ----------
+  const schoolDlg = $('schoolDlg'), aboutDlg = $('aboutDlg');
+  $('schoolBtn').addEventListener('click', () => schoolDlg.showModal());
+  $('aboutBtn').addEventListener('click', () => aboutDlg.showModal());
+  document.querySelectorAll('.dlgClose').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+  [schoolDlg, aboutDlg].forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
+  if (!CONFIG.contactEmail) $('schoolMail').hidden = true;
+  $('schoolMail').addEventListener('click', () => {
+    track('school_interest');
+    const body = 'Hej!\n\nVi är intresserade av en skollicens för Uppläsaren.\n\nSkola:\nKommun:\nUngefär antal lärare:\nKontaktperson och telefon:\n';
+    location.href = 'mailto:' + CONFIG.contactEmail + '?subject=' + encodeURIComponent('Intresseanmälan skollicens – Uppläsaren') + '&body=' + encodeURIComponent(body);
+  });
+  if (!CONFIG.sourceUrl) $('sourceBtn').hidden = true;
+  $('sourceBtn').addEventListener('click', () => window.open(CONFIG.sourceUrl, '_blank', 'noopener,noreferrer'));
+  if (!CONFIG.statsUrl) $('statsInfo').hidden = true;
+
+  // ---------- uttalslista: gränssnitt ----------
+  const lex = $('lex'), lexBtn = $('lexBtn'), lexWord = $('lexWord'), lexSay = $('lexSay'), lexList = $('lexList');
+  const tryAudio = new Audio();
+  async function sayNow(t) {
+    if (!voice || !t.trim()) return;
+    try { const url = await synth(t); tryAudio.src = url; tryAudio.onended = () => URL.revokeObjectURL(url); tryAudio.play(); } catch (e) {}
+  }
+  function renderLex() {
+    lexList.textContent = '';
+    userLex.forEach((e, i) => {
+      const row = document.createElement('div'); row.className = 'lexItem';
+      const a = document.createElement('span'); a.className = 'w1'; a.textContent = e.word;
+      const b = document.createElement('span'); b.className = 'w2'; b.textContent = '→ ' + e.say;
+      const t = document.createElement('button'); t.textContent = '🔊 Testa'; t.onclick = () => sayNow(e.word);
+      const d = document.createElement('button'); d.textContent = '✕ Ta bort'; d.onclick = () => { userLex.splice(i, 1); saveLex(); renderLex(); clearCache(); };
+      row.append(a, b, t, d); lexList.appendChild(row);
+    });
+  }
+  lexBtn.addEventListener('click', () => { lex.hidden = !lex.hidden; lexBtn.setAttribute('aria-expanded', String(!lex.hidden)); if (!lex.hidden) lexWord.focus(); });
+  $('lexTry').addEventListener('click', () => sayNow(lexSay.value || lexWord.value));
+  function addLex() {
+    const word = lexWord.value.trim(), say = lexSay.value.trim();
+    if (!word || !say) { (word ? lexSay : lexWord).focus(); return; }
+    userLex = userLex.filter(e => e.word.toLowerCase() !== word.toLowerCase());
+    userLex.push({word, say}); saveLex(); renderLex(); clearCache();
+    lexWord.value = ''; lexSay.value = ''; lexWord.focus();
+  }
+  $('lexAdd').addEventListener('click', addLex);
+  lexSay.addEventListener('keydown', e => { if (e.key === 'Enter') addLex(); });
+  lexWord.addEventListener('keydown', e => { if (e.key === 'Enter') lexSay.focus(); });
+  renderLex();
+
+  // ---------- start ----------
+  (async () => {
+    if (!window.indexedDB || !window.DecompressionStream || !window.WebAssembly) {
+      showWarn('Den här webbläsaren är för gammal. Använd en uppdaterad Chrome eller Edge.'); return;
+    }
+    try { await fillVoices(); } catch (e) { showWarn('Webbläsaren tillåter inte lagring av rösten. Öppna filen i Chrome eller Edge (inte i inkognitoläge).'); return; }
+    await loadCatalog();
+    await fillVoices();
+    engine();                      // starta röstmotorn i bakgrunden
+    track('open');
+    await selectVoice();
+    input.focus();
+  })();
+})();
+</script>
+</body>
+</html>
