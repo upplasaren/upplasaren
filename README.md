@@ -7,7 +7,7 @@ Uppläsaren byggdes för lärare som behöver läsa elevtexter och prov, till ex
 ## Så fungerar det
 
 - **Allt körs lokalt.** Rösten (Piper) körs i webbläsaren med WebAssembly. Ingen server tar emot texten.
-- **Nätverket är spärrat.** Sidans säkerhetspolicy (Content-Security-Policy) tillåter bara nedladdning av röstmodeller från Hugging Face, plus en valfri anonym räknare (se nedan). Allt annat blockeras av webbläsaren.
+- **Nätverket är spärrat.** Sidans säkerhetspolicy (Content-Security-Policy) tillåter på webben bara anrop till den egna webbplatsen (där rösterna ligger), plus en valfri anonym räknare (se nedan). Den fristående filversionen får dessutom hämta röster från Hugging Face. Allt annat blockeras av webbläsaren.
 - **Rösten laddas ner en gång** (ca 60 MB) och sparas i webbläsaren. Sedan fungerar uppläsningen utan internet.
 - **Bättre svenskt uttal.** Uttalet från espeak-ng rättas med en svensk uttalsordlista (Folkets lexikon), regler för böjningar och sammansättningar och en handskriven lista för lånord. Användaren kan lägga till egna ord.
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-  Säkerhet: sidan får bara hämta röstmodeller från Hugging Face (huggingface.co / hf.co).
+  Säkerhet: sidan får bara hämta röstmodeller, från sin egen webbplats eller från Hugging Face (huggingface.co / hf.co).
   All annan nätverkstrafik är blockerad. Texten du klistrar in bearbetas bara i den här webbläsaren.
 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co%%CSP_EXTRA%%; media-src blob:; img-src data:; base-uri 'none'; form-action 'none'">
@@ -162,7 +162,7 @@
     <li><b>Piper</b> (röstmotor, MIT) och svenska röster från Piper-projektet: NST (CC0), Alma (CC BY 4.0) och Lisa (MIT)</li>
     <li><b>espeak-ng</b> och <b>piper-phonemize</b> (uttal, GPL-3.0)</li>
     <li><b>ONNX Runtime Web</b> (Microsoft, MIT)</li>
-    <li><b>PDF.js</b> (Mozilla, Apache 2.0) för att öppna PDF-filer, och <b>lamejs</b> (LGPL-3.0) för MP3-filer</li>
+    <li><b>PDF.js</b> 4.10 (Mozilla, Apache 2.0) för att öppna PDF-filer, och <b>lamejs</b> (LGPL-3.0) för MP3-filer</li>
     <li><b>Folkets lexikon</b> (Viggo Kann och Joachim Hollman, KTH) via ipa-dict, uttalsordlista under CC BY-SA 2.5. Vår bearbetade ordlista delas under samma licens.</li>
   </ul>
   <p>Uppläsaren är fri programvara under GPL-3.0.</p>
@@ -216,9 +216,15 @@ async function getPh() {
   }
   return phInst;
 }
+// Ord som espeaks svenska ordlista skickar vidare till den engelska (som inte följer med), och sifferformer den inte kan (3:a, 20:e).
+// De ger alltid ordlistefelet. En oanvänd motor tål det, en använd kraschar ofta, så sådana bitar får en ny motor från början.
+const EN_RISK = new RegExp('(?<![\\p{L}\\p{N}])(?:adobe|browser|button|cancel|checked|columns?|desktop|dot|edit|email|explorer|firefox|frames?|gaim|google|graphics?|has|headings?|image|internet|jaws|leaving|level|links?|mail|messenger|microsoft|mozilla|name|no|of|office|one|online|page|password|read|reader|rows?|screen|software|submenu|tables?|this|tray|unchecked|unselected|user|view|web|with|word|(?:click|design|espeak|face|group|heading|imag|menu|network|select|task|upload|window)\\p{L}*)(?![\\p{L}\\p{N}])|\\d:[ae]', 'iu');
+// Samma gäller ovanliga tecken (allt utom bokstäver, siffror och vanliga skiljetecken): de får också en ny motor, för säkerhets skull.
+const needsFresh = text => EN_RISK.test(text) || /[^\p{L}\p{N}\s.,!?;:%\/–-]/u.test(text);
 async function phonemeIdsBatch(texts, espeakVoice) {
   const out = [];
   for (const text of texts) {
+    if (phInst && phUses > 0 && needsFresh(text)) phInst = null;
     const m = await getPh(); phUses++;
     phLines = []; phDirty = false;
     try { m.callMain(['-l', espeakVoice, '--input', JSON.stringify([{text}]), '--espeak_data', '/espeak-ng-data']); }
@@ -226,7 +232,11 @@ async function phonemeIdsBatch(texts, espeakVoice) {
     // Tecken som espeak saknar svenskt namn för (t.ex. = – … ” ° :) får den att leta efter en engelsk ordlista som inte följer med.
     // Svaret blir rätt, men motorns minne skadas och den kraschar några anrop senare. Byt därför motor direkt i stället för att vänta på kraschen.
     if (phDirty) phInst = null;
-    const got = phLines.map(l => { try { return JSON.parse(l).phoneme_ids; } catch (e) { return null; } }).filter(Boolean);
+    // Flera meningar i samma bit kommer som "… slut start …" mitt i raden. Rösten är tränad på en enda start och ett enda slut, så de inre tas bort.
+    const flat = g => { const B = g[0], E = g[g.length - 1], o = [];
+      for (let i = 0; i < g.length; i++) { if (i > 0 && i < g.length - 2 && g[i] === E && g[i + 1] === B) { i += 2; continue; } o.push(g[i]); }
+      return o; };
+    const got = phLines.map(l => { try { return flat(JSON.parse(l).phoneme_ids); } catch (e) { return null; } }).filter(Boolean);
     phLines = null;
     if (!got.length) {
       if (phInst === null && !texts.__retry) { const again = await phonemeIdsBatch(Object.assign([text], {__retry: true}), espeakVoice); out.push(again[0]); continue; }
@@ -343,16 +353,78 @@ const ABBR = [
   [/\bd\.\s?v\.\s?s\./gi, 'det vill säga'], [/\bdvs\.?(?=\s|$)/gi, 'det vill säga'], [/\bm\.\s?m\./gi, 'med mera'], [/\betc\./gi, 'etcetera'],
   [/\bca\.?(?=\s\d)/gi, 'cirka'], [/\bresp\./gi, 'respektive'], [/\bev\./gi, 'eventuellt'], [/\binkl\./gi, 'inklusive'], [/\bexkl\./gi, 'exklusive'],
   [/\bt\.\s?o\.\s?m\./gi, 'till och med'], [/\bfr\.\s?o\.\s?m\./gi, 'från och med'], [/\bnr\.?(?=\s?\d)/gi, 'nummer'],
+  [/\bkl\.?\s?(\d{1,2})[.:](\d\d)\s?[-–]\s?(\d{1,2})[.:](\d\d)(?!\d)/gi, 'klockan $1 $2 till $3 $4'],   // kl. 8.15–9.30
+  [/\bkl\.?\s?(\d{1,2})[.:](\d\d)(?!\d)/gi, 'klockan $1 $2'], [/\bkl\.?(?=\s?\d)/gi, 'klockan'],             // kl. 8.15 ska inte läsas "åtta punkt femton"
+  [/\bs\.(?=\s?\d)/gi, 'sidan'], [/\bsid\.(?=\s?\d)/gi, 'sidan'], [/\bkap\.(?=\s?\d)/gi, 'kapitel'], [/\bv\.(?=\s?\d)/gi, 'vecka '],
 ];
 const UNITS = {dl: 'deciliter', cl: 'centiliter', ml: 'milliliter', l: 'liter', msk: 'matsked', tsk: 'tesked', krm: 'kryddmått', g: 'gram', kg: 'kilo',
   hg: 'hekto', st: 'stycken', min: 'minuter', h: 'timmar', kr: 'kronor', cm: 'centimeter', mm: 'millimeter', '°c': 'grader', '°': 'grader'};
 const UNIT_RE = new RegExp('(\\d)\\s*(' + Object.keys(UNITS).sort((a, b) => b.length - a.length).join('|') + ')\\.?(?![\\p{L}])', 'giu');
+// \b räknar inte å/ä/ö som bokstäver, så gränserna görs om till Unicode-medvetna
+const ABBR_U = ABBR.map(([re, rep]) => { let first = true;
+  const src = re.source.replace(/\\b/g, () => { const r = first ? '(?<![\\p{L}\\p{N}])' : '(?![\\p{L}\\p{N}])'; first = false; return r; });
+  return [new RegExp(src, re.flags.includes('u') ? re.flags : re.flags + 'u'), rep]; });
 function expandAbbr(t) {
-  for (const [re, rep] of ABBR) t = t.replace(re, rep);
+  for (const [re, rep] of ABBR_U) t = t.replace(re, rep);
   return t.replace(UNIT_RE, (m, d, u) => d + ' ' + UNITS[u.toLowerCase()]);
 }
+// espeak kraschar (minnesfel) på tecken som får den att leta i ordlistor som inte följer med, t.ex. = ( ) [ ] # ½ “ ” och andra alfabet.
+// Därför: vanliga tecken läses som svenska ord, och allt annat som inte finns i SAFE (uppmätt mot samma espeak) blir mellanslag.
+const SAFE = new Set("0123456789!$%&'*+,-./:;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyzª´ºÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØÙÚÛÜÝàáâãäåæçèéêëìíîïñòóôõöøùúûüýÿĀāĂăĄąĆćĈĉĊċČčĎďĐđĒēĔĕĖėĘęĚěĜĝĞğĠġĢģĤĥĦħĨĩĪīĬĭĮįİĲĳĴĵĶķĹĺĻļĽľĿŀŁłŃńŅņŇňŌōŎŏŐőŒœŔŕŖŗŘřŚśŜŝŞşŠšŢţŤťŦŧŨũŪūŬŭŮůŰűŲųŴŵŶŷŸŹźŻżŽž–—’…′€");
+const SYM_NUM = [
+  [/(\d)\s*½/g, '$1 och en halv'], [/(\d)\s*¼/g, '$1 och en fjärdedel'], [/(\d)\s*¾/g, '$1 och tre fjärdedelar'],
+  [/½/g, ' en halv '], [/¼/g, ' en fjärdedel '], [/¾/g, ' tre fjärdedelar '], [/⅓/g, ' en tredjedel '], [/⅔/g, ' två tredjedelar '],
+  [/(\d)\s*(km|dm|cm|mm|m)([²³])(?![\p{L}])/gu, (m, d, u, e) => d + (e === '²' ? ' kvadrat' : ' kubik') + ({km: 'kilometer', dm: 'decimeter', cm: 'centimeter', mm: 'millimeter', m: 'meter'})[u]],
+  [/²/g, ' i kvadrat '], [/³/g, ' i kubik '],
+  [/(\d)\s*[µ\u03bc](g|m|l)(?![\p{L}])/gu, (m, d, u) => d + ' mikro' + ({g: 'gram', m: 'meter', l: 'liter'})[u]], [/[µ\u03bc](g|m|l)(?![\p{L}])/gu, (m, u) => 'mikro' + ({g: 'gram', m: 'meter', l: 'liter'})[u]], [/[µ\u03bc]/g, ' my '],
+  [/(\d)\s*[×x*]\s*(?=\d)/g, '$1 gånger '], [/×/g, ' gånger '], [/(\d)\s*[÷]\s*(?=\d)/g, '$1 delat med '], [/÷/g, ' delat med '],
+  [/≈/g, ' ungefär '], [/≠/g, ' inte lika med '], [/≤/g, ' mindre än eller lika med '], [/≥/g, ' större än eller lika med '], [/±/g, ' plus minus '],
+  [/(^|\s)=(?=\s|\d|$)|(?<=\d)=/gm, '$1 är lika med '], [/(\d)\s*<\s*(?=\d)/g, '$1 mindre än '], [/(\d)\s*>\s*(?=\d)/g, '$1 större än '],
+  [/~\s*(?=\d)/g, 'cirka '], [/#\s*(?=\d)/g, 'nummer '], [/§\s*(?=\d)/g, 'paragraf '], [/§/g, ' paragraf '],
+  [/(\d)\s*‰/g, '$1 promille'], [/‰/g, ' promille '], [/(\d)\s*°(?!\s*[CF])/g, '$1 grader'], [/°/g, ' grader '],
+  [/£\s*(\d[\d\s,.]*)/g, '$1 pund'], [/£/g, ' pund '], [/\u2116\s*/g, 'nummer '], [/(?<![\p{L}])à(?![\p{L}])/gu, 'a'],   // "2 st à 5 kr" (annars läses à som "grav a")
+  [/[\u00ad\u200b\u200c\u200d\u2060\ufeff]/g, ''], [/[\u2010\u2011\u2012\u2212]/g, '-'], [/[\u00a0\u2000-\u200a\u202f\u205f\u3000]/g, ' '],
+];
+function sanitize(t) {
+  for (const [re, rep] of SYM_NUM) t = t.replace(re, rep);
+  t = t.normalize('NFKC').replace(/[ßẞ]/g, 'ss').replace(/ŋ/g, 'ng').replace(/Ŋ/g, 'Ng').replace(/þ/g, 'th').replace(/Þ/g, 'Th').replace(/ð/g, 'd').replace(/Ð/g, 'D').replace(/ı/g, 'i').replace(/ſ/g, 's');
+  let out = '';
+  for (const ch of t) {
+    if (SAFE.has(ch) || ch === ' ' || ch === '\n') { out += ch; continue; }
+    if (/\s/.test(ch)) { out += ch === '\t' ? ' ' : '\n'; continue; }
+    const base = ch.normalize('NFD').replace(/\p{M}+/gu, '');
+    out += [...base].every(c => SAFE.has(c)) && base ? base : ' ';
+  }
+  return fixContext(out);
+}
+// Även tillåtna tecken får espeak att leta i den saknade ordlistan när de står "fel": 3-4, 10:30, tv:n, hem- och, Ja,det, it's, ...ord.
+// De skrivs om till något som espeak läser likadant men utan felet (uppmätt mot samma espeak).
+const KEEP = '\uE000';                                                             // kolon som ska stå kvar (finns aldrig i texten: inte i SAFE)
+const colonFix = (m, a, b) => BUILTIN_IPA[m.toLowerCase()] !== undefined ? m.replace(':', KEEP)   // t.ex. AI:n, EU:s har eget uttal
+  : /^\d+$/.test(a) && /^\d+$/.test(b) ? a + (b.length === 3 ? ': ' : ' ') + b    // 10:30 läses "tio trettio"; 1:100 får inte bli "1 100" (ettusen etthundra)
+  : /\d$/.test(a) && /^[ae]$/i.test(b) ? m.replace(':', KEEP)                     // 1:a, 3:e
+  : /^\d/.test(b) ? a + ': ' + b : a + ' ' + b;                                   // Fråga:3 / tv:n, S:t, 7:an
+function fixContext(t) {
+  const colon = /([\p{L}\p{N}]+):([\p{L}\p{N}]+)/gu;
+  return t.replace(/-{3,}/g, ' ')                                                  // --- (streck som avdelare)
+    .replace(colon, colonFix).replace(colon, colonFix)
+    .replace(/(?<![\p{L}\p{N}.])\.{2,}/gu, ' ')                                     // lösa "..." (efter ett ord får de stå kvar)
+    .replace(/([!?;:,])[!?;:,.]+/g, '$1')                                           // ?! !! ,, blir ett tecken
+    .replace(/,(?=[^\s\d])/g, ', ').replace(/(?<!\d),(?=\d)/g, ', ')                // Ja,det (men inte 3,5)
+    .replace(/([!?;:])(?=\S)/g, '$1 ')                                              // Hej!Hur, a;b, https://
+    .replace(/([.!?;:,-])(?:\s+[!?;:,]+)+|([–—])(?:\s*[!?;:,]+)+/g, (m, a, b) => a || b)   // löst skiljetecken efter ett annat: "ord ! ! ord"
+    .replace(/(\d)\s*-\s*(?=\d)/g, '$1 - ')                                         // 3-4, 2026-12-07, 070-123
+    .replace(/(?<=[\p{L}\p{N}])-(?![\p{L}\p{N}-])/gu, '')                           // hem- och, ord-.
+    .replace(/(?<![\p{L}\p{N}-])-(?=\p{L})/gu, '')                                  // -ord
+    .replace(/(?<=[^\s\p{L}\p{N}-])-(?![\p{L}-])/gu, ' ')                           // $-, +-5, kr/-
+    .replace(/\s*[–—](?=\S)/g, ' - ')                                               // 3–4, A–F, –ord
+    .replace(/(?<=[.!?;:,–—-]\s*)[–—]/g, ' - ')                                      // tankstreck direkt efter ett annat skiljetecken
+    .replace(/(?<=[\p{L}\p{N}])['’′](\p{L})/gu, (m, c) => c.toLowerCase())          // it's, O’Brien
+    .replace(/(?<=\p{Ll})\.(?=\p{Lu}\p{Ll})/gu, '. ')                                  // slut.Sedan (annars läses punkten ut som "punkt")
+    .replace(/\uE000/g, ':');
+}
 async function textToIds(t, userLex) {
-  t = expandAbbr(applyUserLex(t, userLex));
+  t = sanitize(expandAbbr(applyUserLex(t, userLex)));
   const idMap = cfg.phoneme_id_map || {};
   const ev = (cfg.espeak && cfg.espeak.voice) || 'sv';
   const one = ch => idMap[ch] ? [].concat(idMap[ch])[0] : null;
@@ -360,7 +432,7 @@ async function textToIds(t, userLex) {
   const segs = []; let last = 0, m; TOK.lastIndex = 0;
   // espeak tappar skiljetecken i början av en bit text, så de läggs till för sig (t.ex. kommat i "redskapen, köksredskap")
   const pushText = x => {
-    const k = x.search(/[\p{L}\p{N}]/u);
+    const k = x.search(/[\p{L}\p{N}]|-\d/u);                  // "-5" i början ska läsas "minus fem"
     if (k > 0 && /\S/.test(x.slice(0, k))) { segs.push({text: x.slice(0, k)}); x = x.slice(k); }
     segs.push({text: x});
   };
@@ -370,7 +442,7 @@ async function textToIds(t, userLex) {
     if (!ipa) { const ch = compoundHead(lw, L); if (ch) { ipa = ch.head; tail = m[0].slice(m[0].length - ch.tail.length); } }
     if (!ipa) continue;
     const ids = ipaIds(ipa); if (!ids) continue;
-    if (m.index > last) pushText(t.slice(last, m.index));
+    if (m.index > last) pushText(t.slice(last, m.index).replace(/(?<=[\p{L}\p{N}])-$/u, ''));
     segs.push({ids});
     if (tail) segs.push({text: tail, joined: true});   // efterledet sitter ihop med förledet, med bitryck
     last = m.index + m[0].length;
@@ -387,7 +459,7 @@ async function textToIds(t, userLex) {
       part = s.esp.slice(2, s.esp.length - 1);
       if (s.joined) { glue = false; const P = one('ˈ'), S = one('ˌ'); part = part.map((x, k) => (k % 2 === 0 && x === P) ? S : x); }
     }
-    else { for (const ch of s.text.trim()) { const id = one(ch); if (id != null) part.push(id, 0); } glue = false; }
+    else { for (const ch of s.text.trim()) { const id = ch === '-' ? null : one(ch); if (id != null) part.push(id, 0); } glue = false; }   // espeak läser aldrig ut "-", så det ska inte in här heller
     const sp = space[0];
     while (part.length >= 2 && part[0] === sp) part = part.slice(2);                          // inga dubbla mellanslag
     while (part.length >= 2 && part[part.length - 2] === sp) part = part.slice(0, -2);
@@ -431,7 +503,7 @@ try {
     const r = await synthesize(m.text, m.userLex, m.rate);
     self.postMessage({id: m.id, ok: true, pcm: r.pcm, sr: r.sr}, [r.pcm.buffer]);
   } else if (m.type === 'ids') {
-    self.postMessage({id: m.id, ok: true, mine: await textToIds(m.text, m.userLex), raw: await phonemeIds(m.text, 'sv')});
+    self.postMessage({id: m.id, ok: true, mine: await textToIds(m.text, m.userLex), raw: m.raw === false ? null : await phonemeIds(m.text, 'sv')});
   }
 } catch (err) { self.postMessage({id: m.id, ok: false, error: String((err && err.message) || err)}); }
 };
@@ -444,7 +516,7 @@ try {
   const voiceSel = $('voice'), statusEl = $('status'), fontBtn = $('font'), warn = $('warn');
   const dl = $('dl'), dlText = $('dlText'), dlBtn = $('dlBtn'), dlBar = $('dlBar');
   const HF = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/';
-  const TEST = window.UPPLASAREN_TEST || null;   // används bara vid automatiska tester
+  const TEST = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) && window.UPPLASAREN_TEST || null;   // bara vid automatiska tester, aldrig på webben
   const CONFIG = %%CONFIG%%;
   // På webben (http/https) med rösterna uppladdade bredvid sidan: hämta dem därifrån automatiskt. Som lokal fil: Hugging Face.
   const SELF_HOSTED = CONFIG.voiceSource === 'self' && /^https?:$/.test(location.protocol);
@@ -469,7 +541,10 @@ try {
   try { const saved = JSON.parse(localStorage.getItem(KEY)); if (saved && typeof saved === 'object' && !Array.isArray(saved)) Object.assign(settings, saved); } catch (e) {}
   // Trasiga eller påhittade värden i webbläsarens lagring får aldrig stoppa sidan
   const num = (v, lo, hi, def) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def; };
-  const voiceList = l => Array.isArray(l) && l.length && l.every(v => v && typeof v.key === 'string' && typeof v.name === 'string') ? l : null;
+  // En sparad röstlista får bara peka på vanliga filnamn (aldrig ".." eller en hel adress), så att den inte kan styras om till en annan modell
+  const okPath = s => s === undefined || (typeof s === 'string' && /^[\w\/.-]+$/.test(s) && !s.includes('..') && !s.startsWith('/'));
+  const voiceList = l => Array.isArray(l) && l.length && l.every(v => v && typeof v.key === 'string' && typeof v.name === 'string' && okPath(v.onnx) && okPath(v.config) &&
+    (v.parts === undefined || (Array.isArray(v.parts) && v.parts.every(q => q && okPath(q.url) && typeof q.url === 'string' && Number.isFinite(q.size))))) ? l : null;
   settings.rate = num(settings.rate, 0.6, 1.6, 1); settings.size = Math.round(num(settings.size, 14, 48, 22));
   settings.font = Number.isInteger(settings.font) && settings.font >= 0 && settings.font < FONTS.length ? settings.font : 0;
   settings.voice = typeof settings.voice === 'string' ? settings.voice : '';
@@ -600,7 +675,7 @@ try {
   }
 
   async function fetchWithProgress(url, onProgress, expected) {
-    const r = await fetch(url, {credentials: 'omit', referrerPolicy: 'no-referrer'});
+    const r = await fetch(url, {credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store'});   // rösten sparas i IndexedDB; ett nytt försök ska aldrig få en gammal kopia ur cachen
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const total = Number(r.headers.get('Content-Length')) || expected || 0;
     const rd = r.body.getReader(); const parts = []; let got = 0;
@@ -609,21 +684,25 @@ try {
     return out;
   }
 
-  let downloading = false;
+  let downloading = false, downloadAgain = false;
   async function startDownload() {
-    if (downloading) return; downloading = true;
-    try { await doDownload(); } finally { downloading = false; }
+    if (downloading) { downloadAgain = true; return; }   // användaren bytte röst under nedladdningen: hämta den efteråt
+    downloading = true;
+    try { do { downloadAgain = false; await doDownload(); } while (downloadAgain); } finally { downloading = false; }
   }
   dlBtn.addEventListener('click', startDownload);
   async function doDownload() {
     const meta = catalog.find(v => v.key === voiceSel.value); if (!meta) return;
+    // Bytte hon fram och tillbaka under nedladdningen kan rösten redan vara hämtad: hämta den inte en gång till
+    if ((await dbKeys()).includes(meta.key)) { if (!voice || voice.key !== meta.key) await selectVoice(); return; }
     dlBtn.hidden = true; dlBar.hidden = false; dlBar.firstElementChild.style.width = '0%';
-    if (!SELF_HOSTED) dlText.textContent = 'Laddar ner rösten… Låt sidan vara öppen.';
+    dlText.textContent = SELF_HOSTED ? 'Förbereder rösten (bara första gången). Du kan klistra in texten under tiden.' : 'Laddar ner rösten… Låt sidan vara öppen.';
     try {
       const bar = f => { dlBar.firstElementChild.style.width = (f * 100).toFixed(0) + '%'; };
       let cfg, onnx;
       if (meta.parts) {                      // egen webbplats: modellen ligger i delar under 25 MiB
-        cfg = await (await fetch(meta.config, {credentials: 'omit'})).json();
+        const cr = await fetch(meta.config, {credentials: 'omit', cache: 'no-cache'}); if (!cr.ok) throw new Error('HTTP ' + cr.status);
+        cfg = await cr.json();
         const chunks = []; let got = 0;
         for (const part of meta.parts) {
           const c = await fetchWithProgress(part.url, f => bar((got + f * part.size) / meta.size), part.size);
@@ -636,10 +715,16 @@ try {
         cfg = await (await fetch(base + meta.onnx + '.json', {credentials: 'omit', referrerPolicy: 'no-referrer'})).json();
         onnx = await fetchWithProgress(base + meta.onnx, bar, meta.size);
       }
+      if (meta.sha256) {                     // kontrollera att rösten är exakt den som byggdes in på webbplatsen
+        const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', onnx))].map(b => b.toString(16).padStart(2, '0')).join('');
+        if (h !== String(meta.sha256).toLowerCase()) throw new Error('rösten var skadad');
+      }
       await dbPut(meta.key, {cfg, onnx});
       track('voice_downloaded');
-      await fillVoices(); voiceSel.value = meta.key;
-      await selectVoice();
+      const chosen = voiceSel.value;         // valet kan ha ändrats under nedladdningen
+      await fillVoices(); voiceSel.value = chosen;
+      if (chosen === meta.key) await selectVoice();
+      else if (await dbGet(chosen)) await selectVoice();
     } catch (e) {
       dlBtn.hidden = false; dlBar.hidden = true;
       dlText.textContent = 'Rösten kunde inte hämtas (' + (e.message || e) + '). Kontrollera internet och försök igen.';
@@ -698,9 +783,18 @@ try {
   // Text utan mellanslag (t.ex. en lång webbadress) delas efter 300 tecken så att rösten inte får för mycket på en gång
   const longCut = (t, from) => { let e = from + 300; const c = t.charCodeAt(e); if (c >= 0xDC00 && c <= 0xDFFF) e++; return e; };
   const skipWs = i => { while (i < text.length && /\s/.test(text[i])) i++; return i; };
+  // "kl. 10", "t.ex. mjölk", "s. 45": punkten efter en förkortning är inget meningsslut när nästa ord börjar med liten bokstav eller siffra
+  const ABBR_DOT = /(?<![\p{L}\p{N}])(?:kl|ca|nr|s|sid|kap|v|tel|t\.\s?ex|bl\.\s?a|d\.\s?v\.\s?s|dvs|o\.\s?s\.\s?v|osv|m\.\s?m|etc|resp|ev|inkl|exkl|fr\.\s?o\.\s?m|t\.\s?o\.\s?m)$/iu;
+  function nextEnd(t, from) {
+    const re = /[.!?…]+["”’»)\]]*(?=\s)|\n/g; re.lastIndex = from; let m;
+    while ((m = re.exec(t))) {
+      if (m[0] === '.' && /^[ \t]+[\p{Ll}\p{N}]/u.test(t.slice(m.index + 1, m.index + 8)) && ABBR_DOT.test(t.slice(Math.max(from, m.index - 12), m.index))) continue;
+      return m.index + m[0].length;
+    }
+    return t.length;
+  }
   function sentenceEnd(from) {
-    const re = /[.!?…]+["”’»)\]]*(?=\s)|\n/g; re.lastIndex = from; const m = re.exec(text);
-    let end = m ? m.index + m[0].length : text.length;
+    let end = nextEnd(text, from);
     if (end - from > 300) { const sp = text.lastIndexOf(' ', from + 300); end = sp > from ? sp : longCut(text, from); }
     return end;
   }
@@ -772,12 +866,13 @@ try {
       (!voice ? statusEl.textContent : text.trim() ? 'Klar. Klicka på ett ord för att läsa därifrån' : 'Klistra in en text för att börja'));
   }
   let chunkSeq = 0;                // bara den senaste meningens loop får flytta markeringen
+  let tickFor = 0;                 // meningen som markeringsloopen går för (0 = ingen)
   async function playChunk(p, my) {
     const c = chunkAt(p);
     if (!c) { pos = 0; clearMarks(); setState('idle'); return; }
     pos = c.p; markSentence(c.p, c.end); highlightWord(wordAt(c.p));
     let url;
-    const slow = setTimeout(() => { if (my === session) statusEl.textContent = 'Förbereder rösten…'; }, 400);
+    const slow = setTimeout(() => { if (my === session && state === 'playing') statusEl.textContent = 'Förbereder rösten…'; }, 400);
     try { url = await fetchChunk(c); }
     catch (e) { clearTimeout(slow); if (my === session) setState('idle', 'Kunde inte läsa upp: ' + (e.message || e)); return; }
     clearTimeout(slow);
@@ -799,16 +894,16 @@ try {
     audio.onended = () => { if (my === session) playChunk(c.end, my); };
     try { await audio.play(); } catch (e) { if (my === session) setState('paused'); return; }
     const tick = () => {
-      if (my !== session || ct !== chunkSeq) return;
+      if (my !== session || ct !== chunkSeq || state === 'idle') return;   // slut på texten: ingen loop i tomgång
       if (!audio.paused && !audio.ended && audio.duration) {
         const lead = 0.1, d = Math.max(0.1, audio.duration - lead * 2);
         const f = Math.min(0.999, Math.max(0, (audio.currentTime - lead) / d)) * total;
         let k = 0; while (k + 1 < ws.length && ws[k + 1].at <= f) k++;
         if (ws[k]) { highlightWord(ws[k].i); pos = words[ws[k].i].start; }
       }
-      requestAnimationFrame(tick);
+      if (audio.paused) setTimeout(tick, 250); else requestAnimationFrame(tick);   // ingen ritloop medan uppläsningen är pausad
     };
-    requestAnimationFrame(tick);
+    tickFor = ct; requestAnimationFrame(tick);
   }
   function startAt(p) {
     if (!playedOnce && voice) { playedOnce = true; track('play'); }
@@ -817,11 +912,12 @@ try {
     if (!text.trim()) { if (!reader.hidden) showEditor(); else input.focus(); setState('idle'); return; }   // inget att läsa: stanna i textrutan
     if (reader.hidden) { input.hidden = true; reader.hidden = false; reader.focus({preventScroll: true}); }
     showWarn('');                                  // en gammal varning ska inte ligga kvar när uppläsningen går igång
-    const my = ++session; audio.pause(); userScrollUntil = 0; lastLineTop = null;
+    const my = ++session; audio.pause(); tickFor = 0; userScrollUntil = 0; lastLineTop = null;   // tickFor = 0: det gamla ljudet får aldrig fortsättas efter ett hopp
     setState('playing'); playChunk(p, my);
   }
   function pause() { audio.pause(); setState('paused'); }
-  function resume() { if (audio.src && audio.currentTime < audio.duration) { audio.play(); setState('playing'); } else startAt(pos); }
+  // Pausade hon precis när en ny mening skulle börja finns ingen markeringsloop för den: börja då om på meningen i stället för att spela utan markering
+  function resume() { if (audio.src && audio.currentTime < audio.duration && tickFor === chunkSeq) { audio.play(); setState('playing'); } else startAt(pos); }
   function stop() { session++; audio.pause(); audio.removeAttribute('src'); pos = 0; clearMarks(); setState('idle'); }
   function showEditor() { stop(); reader.hidden = true; input.hidden = false; input.focus(); }
   const restartHere = () => { const w = wordAt(pos); startAt(w >= 0 ? words[w].start : pos); };
@@ -861,7 +957,7 @@ try {
   });
   window.addEventListener('pagehide', () => audio.pause());
 
-  if (TEST) window.__ids = async t => (await engine()).call({type: 'ids', text: t, userLex});
+  if (TEST) window.__ids = async (t, raw) => (await engine()).call({type: 'ids', text: t, userLex, raw});
 
   // ---------- skollicens och om-ruta ----------
   const schoolDlg = $('schoolDlg'), aboutDlg = $('aboutDlg');
@@ -887,11 +983,15 @@ try {
   };
   let pdfP = null, lameP = null;
   const pdfLib = () => pdfP || (pdfP = (async () => {
-    await loadScript('b-pdf');
-    const w = new TextDecoder().decode(await gunzip(b64('b-pdfw')));
-    window.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([w], {type: 'text/javascript'}));
-    return window.pdfjsLib;
-  })());
+    // PDF.js 4 är en ES-modul: laddas med import() från en blob-adress, och dess worker startas som modul-worker
+    const blobUrl = async id => URL.createObjectURL(new Blob([new TextDecoder().decode(await gunzip(b64(id)))], {type: 'text/javascript'}));
+    const lib = await import(await blobUrl('b-pdf'));
+    if (location.protocol === 'file:') {   // som lokal fil får modul-workers inte starta: kör PDF-tolken i sidan i stället
+      const w = await import(await blobUrl('b-pdfw'));
+      globalThis.pdfjsWorker = {WorkerMessageHandler: w.WorkerMessageHandler};
+    } else lib.GlobalWorkerOptions.workerPort = new Worker(await blobUrl('b-pdfw'), {type: 'module'});
+    return lib;
+  })().catch(e => { pdfP = null; throw e; }));          // misslyckad start ska inte låsa alla senare PDF-filer
   const lame = () => lameP || (lameP = loadScript('b-lame').then(() => window.lamejs));
 
   // ---------- öppna filer (läses bara här i webbläsaren) ----------
@@ -994,7 +1094,9 @@ try {
     } finally { task.destroy().catch(() => {}); }     // släpp minnet (och filens innehåll) direkt
     let t = pages.join('\n\n');
     t = t.replace(/(\p{L})-\n(\p{Ll})/gu, '$1$2')                 // avstavning vid radslut
-         .replace(/([^.!?:;\n])\n(?!\n)/g, '$1 ')                  // radbrytningar mitt i meningar
+         // radbrytning mitt i en mening: nästa rad börjar med liten bokstav, eller raden slutar med komma.
+         // Rubriker, punktlistor och rader som börjar med versal får behålla sin radbrytning, liksom svarsalternativ: a) b) c), (a), 1.
+         .replace(/([^.!?:;\n])\n(?=[\p{Ll}(])(?!\(?[\p{L}\p{N}]{1,2}[).]\s)/gu, '$1 ').replace(/,\n(?!\n)/g, ', ')
          .replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n');
     if (!t.trim()) throw new Error('PDF:en innehåller ingen text (troligen en inskannad bild)');
     return t.trim();
@@ -1085,8 +1187,7 @@ try {
     const out = []; let p = 0;
     const ws = i => { while (i < t.length && /\s/.test(t[i])) i++; return i; };
     while ((p = ws(p)) < t.length) {
-      const re = /[.!?…]+["”’»)\]]*(?=\s)|\n/g; re.lastIndex = p; const m = re.exec(t);
-      let end = m ? m.index + m[0].length : t.length;
+      let end = nextEnd(t, p);
       if (end - p > 300) { const sp = t.lastIndexOf(' ', p + 300); end = sp > p ? sp : longCut(t, p); }
       if (/[\p{L}\p{N}]/u.test(t.slice(p, end))) out.push(t.slice(p, end));
       p = end;

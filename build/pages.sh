@@ -3,6 +3,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 rm -rf dist && mkdir -p dist
-cp index.html dist/index.html
+# På webben hämtas rösterna från den egna webbplatsen, så Hugging Face tas bort ur CSP:n (sidan får bara prata med sin egen värd)
+sed -e 's# https://huggingface.co https://\*.huggingface.co https://\*.hf.co##' index.html > dist/index.html
+# Vakter: bygget stoppas om CSP:n saknas eller fortfarande släpper fram Hugging Face, eller om sidan inte är inställd på egna röster
+csp=$(grep -o -m1 'connect-src[^;"]*' dist/index.html || true)
+[ -n "$csp" ] || { echo 'Hittar ingen connect-src i dist/index.html'; exit 1; }
+case "$csp" in *huggingface*|*hf.co*) echo 'CSP innehåller fortfarande huggingface'; exit 1 ;; esac
+grep -q '"voiceSource": *"self"' dist/index.html || { echo 'index.html är inte byggd med voiceSource "self" (build/config.json)'; exit 1; }
 cp build/_headers dist/_headers
 python3 build/fetch_voices.py dist/voices
