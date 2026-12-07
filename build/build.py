@@ -13,6 +13,9 @@ parts = {
     '%%ESPEAK_GZ%%': gz(H / 'espeak.data'),
     '%%PH_JS%%': ph_js,
     '%%LEX_GZ%%': (H / 'lex.json.gz.b64').read_text(),
+    '%%PDF_GZ%%': gz(NM / 'pdfjs-dist/build/pdf.min.js'),
+    '%%PDFW_GZ%%': gz(NM / 'pdfjs-dist/build/pdf.worker.min.js'),
+    '%%LAME_GZ%%': gz(NM / 'lamejs/lame.min.js'),
 }
 import json, urllib.parse
 cfg = json.loads((H / 'config.json').read_text())

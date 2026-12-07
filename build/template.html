@@ -38,7 +38,7 @@
   .bar>div{height:100%;width:0;background:var(--accent);transition:width .2s}
   main{flex:1;min-height:0;padding:4px 20px 12px;display:flex}
   .sheet{flex:1;overflow:auto;background:var(--panel);border:1px solid #E7E2D6;border-radius:14px;padding:24px 28px}
-  textarea.sheet{resize:none;width:100%;color:var(--ink)}
+  textarea.sheet{resize:none;width:100%}
   textarea.sheet,#reader{font-family:var(--font);font-size:var(--fs);line-height:1.8;letter-spacing:.02em;word-spacing:.08em}
   #reader{white-space:pre-wrap;overflow-wrap:anywhere}
   #reader .w{border-radius:4px;cursor:pointer}
@@ -61,6 +61,13 @@
   .dlg h2{margin:0 0 10px;font-size:22px} .dlg h3{margin:16px 0 4px;font-size:16px}
   .dlg ul{padding-left:22px;margin:6px 0}
   .dlgBtns{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+  .sheet{background:var(--sheet,#fff);color:var(--sheetInk,var(--ink))}
+  #reader{position:relative}
+  #reader .w.cur{color:#1F2937}
+  .themeBtn{width:46px;height:36px;border-radius:10px;border:2px solid #D6D3CB;padding:0;font-size:13px}
+  .themeBtn[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px #BFD3FE}
+  #ruler{position:absolute;left:0;right:0;height:0;pointer-events:none;box-shadow:0 0 0 100000px rgba(15,23,42,.38);border-radius:6px;transition:top .15s}
+  main.drop .sheet{outline:3px dashed var(--accent);outline-offset:-8px}
   [hidden]{display:none!important}
   details{margin:0 20px 14px;font-size:15px}
   summary{cursor:pointer;color:var(--muted);padding:4px 0}
@@ -87,6 +94,18 @@
   <button id="edit">✎ Redigera text</button>
   <button id="clear">🗑 Rensa</button>
   <button id="lexBtn" aria-expanded="false">📖 Uttal</button>
+  <button id="openBtn" title="Word, PDF eller textfil – eller dra filen hit">📂 Öppna fil</button>
+  <button id="mp3Btn" title="Spara hela texten som ljudfil">💾 Spara som ljud</button>
+  <button id="lookBtn" aria-expanded="false">🎨 Läsläge</button>
+  <input type="file" id="fileIn" accept=".docx,.odt,.pdf,.txt,.md,.rtf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text" hidden>
+</div>
+<div id="look" class="lex" hidden>
+  <div class="lexHead"><b>Läsläge</b><span class="muted">Välj bakgrundsfärg och slå på läslinjalen. Inställningarna sparas i webbläsaren.</span></div>
+  <div class="lexRow" id="themes"></div>
+  <div class="lexRow">
+    <button id="rulerBtn" aria-pressed="false">📏 Läslinjal: av</button>
+    <span class="muted">Linjalen följer raden som läses, eller musen när inget läses.</span>
+  </div>
 </div>
 <div id="lex" class="lex" hidden>
   <div class="lexHead">
@@ -101,6 +120,17 @@
     <button id="lexAdd" class="primary">＋ Lägg till</button>
   </div>
   <div id="lexList"></div>
+  <div class="lexRow">
+    <button id="lexExport">⬇ Exportera listan</button>
+    <button id="lexImport">⬆ Importera lista</button>
+    <span class="muted">Dela listan med kollegor som en fil.</span>
+    <input type="file" id="lexFile" accept=".json,application/json" hidden>
+  </div>
+</div>
+<div id="exp" class="note info" hidden>
+  <span id="expText"></span>
+  <button id="expCancel">✕ Avbryt</button>
+  <div class="bar" id="expBar"><div></div></div>
 </div>
 <div id="dl" class="note info" hidden>
   <span id="dlText"></span>
@@ -132,6 +162,7 @@
     <li><b>Piper</b> (röstmotor, MIT) och svenska röster från Piper-projektet: NST (CC0), Alma (CC BY 4.0) och Lisa (MIT)</li>
     <li><b>espeak-ng</b> och <b>piper-phonemize</b> (uttal, GPL-3.0)</li>
     <li><b>ONNX Runtime Web</b> (Microsoft, MIT)</li>
+    <li><b>PDF.js</b> (Mozilla, Apache 2.0) för att öppna PDF-filer, och <b>lamejs</b> (LGPL-3.0) för MP3-filer</li>
     <li><b>Folkets lexikon</b> (Viggo Kann och Joachim Hollman, KTH) via ipa-dict, uttalsordlista under CC BY-SA 2.5. Vår bearbetade ordlista delas under samma licens.</li>
   </ul>
   <p>Uppläsaren är fri programvara under GPL-3.0.</p>
@@ -152,6 +183,8 @@
     <li><kbd>Ctrl</kbd>+<kbd>Enter</kbd> läser upp eller pausar, <kbd>Mellanslag</kbd> pausar i läsläget och <kbd>Esc</kbd> stoppar.</li>
     <li><b>Säkerhet:</b> rösten körs i den här webbläsaren. Sidan får bara hämta röstmodeller, och all annan nätverkstrafik är spärrad. Texten skickas aldrig någonstans och sparas inte.</li>
     <li>Rösten laddas ner en gång (ca 60 MB) och sparas sedan i webbläsaren. Efter det fungerar uppläsningen utan internet.</li>
+    <li><b>Öppna fil</b> läser Word, PDF och textfiler direkt i webbläsaren. Du kan också dra en fil till textrutan. Filen skickas aldrig någonstans.</li>
+    <li><b>Spara som ljud</b> gör en MP3-fil av hela texten, i den hastighet du valt.</li>
     <li>Kontrollera det själv: stäng av wifi och läs upp en text.</li>
   </ul>
 </details>
@@ -161,6 +194,9 @@
 <script type="application/octet-stream" id="b-ph-wasm">%%PH_WASM_GZ%%</script>
 <script type="application/octet-stream" id="b-espeak">%%ESPEAK_GZ%%</script>
 <script type="application/octet-stream" id="b-lex">%%LEX_GZ%%</script>
+<script type="application/octet-stream" id="b-pdf">%%PDF_GZ%%</script>
+<script type="application/octet-stream" id="b-pdfw">%%PDFW_GZ%%</script>
+<script type="application/octet-stream" id="b-lame">%%LAME_GZ%%</script>
 <script type="text/plain" id="ph-src">%%PH_JS%%</script>
 <script type="text/plain" id="worker-src">// Röstmotorn: körs i en egen tråd så att skärmen inte fryser medan nästa mening räknas ut.
 let ORT = null, mkPhon = null;
@@ -360,9 +396,10 @@ async function textToIds(t, userLex) {
 }
 
 
-async function synthesize(text, userLex) {
+async function synthesize(text, userLex, rate) {
 const ids = await textToIds(text, userLex);
-const inf = cfg.inference || {};
+const inf = Object.assign({}, cfg.inference || {});
+if (rate) inf.length_scale = (inf.length_scale ?? 1) / rate;          // ljudfil: talhastighet byggs in i rösten
 const feeds = {
   input: new ORT.Tensor('int64', BigInt64Array.from(ids, BigInt), [1, ids.length]),
   input_lengths: new ORT.Tensor('int64', BigInt64Array.from([BigInt(ids.length)]), [1]),
@@ -388,7 +425,7 @@ try {
     self.postMessage({id: m.id, ok: true});
   } else if (m.type === 'synth') {
     if (!session) throw new Error('Ingen röst');
-    const r = await synthesize(m.text, m.userLex);
+    const r = await synthesize(m.text, m.userLex, m.rate);
     self.postMessage({id: m.id, ok: true, pcm: r.pcm, sr: r.sr}, [r.pcm.buffer]);
   } else if (m.type === 'ids') {
     self.postMessage({id: m.id, ok: true, mine: await textToIds(m.text, m.userLex), raw: await phonemeIds(m.text, 'sv')});
@@ -660,6 +697,7 @@ try {
     if (curSpan) curSpan.classList.remove('cur');
     curSpan = i >= 0 ? spans[i] : null; if (!curSpan) return;
     curSpan.classList.add('cur');
+    if (window.__rulerFollow) window.__rulerFollow(curSpan);
     const r = curSpan.getBoundingClientRect(), c = reader.getBoundingClientRect();
     follow(r, c);
   }
@@ -807,6 +845,236 @@ try {
   if (!CONFIG.sourceUrl) $('sourceBtn').hidden = true;
   $('sourceBtn').addEventListener('click', () => window.open(CONFIG.sourceUrl, '_blank', 'noopener,noreferrer'));
   if (!CONFIG.statsUrl) $('statsInfo').hidden = true;
+
+  // ---------- inbakade bibliotek som laddas först när de behövs ----------
+  const loadScript = async id => {
+    const code = new TextDecoder().decode(await gunzip(b64(id)));
+    const url = URL.createObjectURL(new Blob([code], {type: 'text/javascript'}));
+    await new Promise((res, rej) => { const el = document.createElement('script'); el.src = url; el.onload = res; el.onerror = () => rej(new Error('Kunde inte ladda ' + id)); document.head.appendChild(el); });
+  };
+  let pdfP = null, lameP = null;
+  const pdfLib = () => pdfP || (pdfP = (async () => {
+    await loadScript('b-pdf');
+    const w = new TextDecoder().decode(await gunzip(b64('b-pdfw')));
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([w], {type: 'text/javascript'}));
+    return window.pdfjsLib;
+  })());
+  const lame = () => lameP || (lameP = loadScript('b-lame').then(() => window.lamejs));
+
+  // ---------- öppna filer (läses bara här i webbläsaren) ----------
+  async function unzipText(buf, name) {
+    const dv = new DataView(buf); let eocd = -1;
+    for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    if (eocd < 0) throw new Error('Filen verkar inte vara ett Word-dokument');
+    let p = dv.getUint32(eocd + 16, true);
+    for (let k = 0, n = dv.getUint16(eocd + 10, true); k < n; k++) {
+      const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nlen = dv.getUint16(p + 28, true),
+            elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), lho = dv.getUint32(p + 42, true);
+      const fname = new TextDecoder().decode(new Uint8Array(buf, p + 46, nlen));
+      if (fname === name) {
+        const data = new Uint8Array(buf, lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true), csize);
+        if (method === 0) return new TextDecoder().decode(data);
+        if (method === 8) return new TextDecoder().decode(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+        throw new Error('Okänd komprimering i filen');
+      }
+      p += 46 + nlen + elen + clen;
+    }
+    return null;
+  }
+  function docxText(xml) {
+    const doc = new DOMParser().parseFromString(xml, 'application/xml');
+    const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main', out = [];
+    for (const para of doc.getElementsByTagNameNS(W, 'p')) {
+      let line = '';
+      const walk = n => { for (const c of n.childNodes) {
+        if (c.namespaceURI === W && c.localName === 't') line += c.textContent;
+        else if (c.namespaceURI === W && (c.localName === 'tab')) line += ' ';
+        else if (c.namespaceURI === W && (c.localName === 'br' || c.localName === 'cr')) line += '\n';
+        else if (c.nodeType === 1 && !(c.namespaceURI === W && c.localName === 'p')) walk(c);
+      } };
+      walk(para); out.push(line);
+    }
+    return out.join('\n');
+  }
+  function odtText(xml) {
+    const doc = new DOMParser().parseFromString(xml, 'application/xml');
+    const T = 'urn:oasis:names:tc:opendocument:xmlns:text:1.0', out = [];
+    for (const el of doc.getElementsByTagNameNS(T, '*')) if (el.localName === 'p' || el.localName === 'h') out.push(el.textContent);
+    return out.join('\n');
+  }
+  async function pdfText(buf) {
+    const lib = await pdfLib();
+    const pdf = await lib.getDocument({data: new Uint8Array(buf), isEvalSupported: false, disableFontFace: true, useSystemFonts: false}).promise;
+    const pages = [];
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const tc = await (await pdf.getPage(i)).getTextContent();
+      let t = ''; for (const it of tc.items) { t += it.str; if (it.hasEOL) t += '\n'; }
+      pages.push(t);
+    }
+    let t = pages.join('\n\n');
+    t = t.replace(/(\p{L})-\n(\p{Ll})/gu, '$1$2')                 // avstavning vid radslut
+         .replace(/([^.!?:;\n])\n(?!\n)/g, '$1 ')                  // radbrytningar mitt i meningar
+         .replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n');
+    if (!t.trim()) throw new Error('PDF:en innehåller ingen text (troligen en inskannad bild)');
+    return t.trim();
+  }
+  function rtfText(s) {
+    return s.replace(/\\par[d]?/g, '\n').replace(/\{\\\*[^{}]*\}/g, '').replace(/\\'([0-9a-f]{2})/gi, (m, h) => new TextDecoder('windows-1252').decode(new Uint8Array([parseInt(h, 16)])))
+            .replace(/\\[a-z]+-?\d* ?/gi, '').replace(/[{}]/g, '').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  async function openFile(file) {
+    if (!file) return;
+    const name = file.name.toLowerCase();
+    stop(); statusEl.textContent = 'Läser ' + file.name + '…';
+    try {
+      const buf = await file.arrayBuffer(); let t;
+      if (name.endsWith('.docx')) t = docxText(await unzipText(buf, 'word/document.xml') || '');
+      else if (name.endsWith('.odt')) t = odtText(await unzipText(buf, 'content.xml') || '');
+      else if (name.endsWith('.pdf') || file.type === 'application/pdf') t = await pdfText(buf);
+      else if (name.endsWith('.doc')) throw new Error('Gamla .doc-filer stöds inte. Spara om filen som .docx i Word');
+      else {
+        t = new TextDecoder('utf-8').decode(buf);
+        if (t.includes('�')) t = new TextDecoder('windows-1252').decode(buf);
+        if (name.endsWith('.rtf') || t.startsWith('{\\rtf')) t = rtfText(t);
+      }
+      t = (t || '').replace(/\r\n?/g, '\n').trim();
+      if (!t) throw new Error('Hittade ingen text i filen');
+      input.value = t; showEditor(); input.scrollTop = 0; input.setSelectionRange(0, 0);
+      statusEl.textContent = file.name + ' öppnad. Tryck ▶ Läs upp';
+    } catch (e) { showWarn('Filen kunde inte öppnas: ' + (e.message || e)); statusEl.textContent = 'Kunde inte öppna filen'; }
+  }
+  const fileIn = $('fileIn');
+  $('openBtn').addEventListener('click', () => fileIn.click());
+  fileIn.addEventListener('change', () => { openFile(fileIn.files[0]); fileIn.value = ''; });
+  const mainEl = document.querySelector('main');
+  ['dragenter', 'dragover'].forEach(ev => mainEl.addEventListener(ev, e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); mainEl.classList.add('drop'); } }));
+  ['dragleave', 'drop'].forEach(ev => mainEl.addEventListener(ev, () => mainEl.classList.remove('drop')));
+  mainEl.addEventListener('drop', e => { if (e.dataTransfer.files.length) { e.preventDefault(); showWarn(''); openFile(e.dataTransfer.files[0]); } });
+
+  // ---------- spara som ljudfil (MP3) ----------
+  const exp = $('exp'), expText = $('expText'), expBar = $('expBar').firstElementChild;
+  let expCancel = false;
+  $('expCancel').addEventListener('click', () => { expCancel = true; });
+  function splitChunks(t) {
+    const out = []; let p = 0;
+    const ws = i => { while (i < t.length && /\s/.test(t[i])) i++; return i; };
+    while ((p = ws(p)) < t.length) {
+      const re = /[.!?…]+["”’»)\]]*(?=\s)|\n/g; re.lastIndex = p; const m = re.exec(t);
+      let end = m ? m.index + m[0].length : t.length;
+      if (end - p > 300) { const sp = t.lastIndexOf(' ', p + 300); if (sp > p) end = sp; }
+      if (/[\p{L}\p{N}]/u.test(t.slice(p, end))) out.push(t.slice(p, end));
+      p = end;
+    }
+    return out;
+  }
+  $('mp3Btn').addEventListener('click', async () => {
+    const t = (reader.hidden ? input.value : text).trim();
+    if (!t) { showWarn('Klistra in eller öppna en text först.'); return; }
+    if (!voice) { showWarn('Vänta tills rösten är klar.'); return; }
+    stop(); showWarn('');
+    const chunks = splitChunks(t);
+    exp.hidden = false; expCancel = false; expBar.style.width = '0%';
+    expText.textContent = 'Skapar ljudfil… (0 av ' + chunks.length + ' meningar)';
+    try {
+      const [eng, L] = await Promise.all([engine(), lame()]);
+      let enc = null, sr = 22050; const parts = []; const t0 = performance.now();
+      for (let i = 0; i < chunks.length; i++) {
+        if (expCancel) throw new Error('avbruten');
+        const r = await eng.call({type: 'synth', text: chunks[i], userLex, rate: Number(settings.rate)});
+        if (!enc) { sr = r.sr; enc = new L.Mp3Encoder(1, sr, 64); }
+        let peak = 0; for (let k = 0; k < r.pcm.length; k++) peak = Math.max(peak, Math.abs(r.pcm[k]));
+        const gain = peak > 0.01 ? Math.min(1 / peak, 4) * 0.95 : 1;
+        const pause = Math.round(sr * (/[.!?…]["”’»)\]]*$/.test(chunks[i]) ? 0.35 : 0.15));
+        const pcm16 = new Int16Array(r.pcm.length + pause);
+        for (let k = 0; k < r.pcm.length; k++) pcm16[k] = Math.max(-1, Math.min(1, r.pcm[k] * gain)) * 32767;
+        for (let k = 0; k < pcm16.length; k += 1152) { const b = enc.encodeBuffer(pcm16.subarray(k, k + 1152)); if (b.length) parts.push(new Uint8Array(b)); }
+        const done = i + 1, left = (performance.now() - t0) / done * (chunks.length - done) / 1000;
+        expBar.style.width = (done / chunks.length * 100).toFixed(0) + '%';
+        expText.textContent = 'Skapar ljudfil… (' + done + ' av ' + chunks.length + ' meningar' + (done < chunks.length && left > 3 ? ', ca ' + Math.ceil(left) + ' s kvar' : '') + ')';
+      }
+      const tail = enc.flush(); if (tail.length) parts.push(new Uint8Array(tail));
+      const blob = new Blob(parts, {type: 'audio/mpeg'});
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = 'Uppläsning ' + new Date().toISOString().slice(0, 10) + '.mp3';
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      expText.textContent = 'Klar! Ljudfilen (' + (blob.size / 1e6).toFixed(1) + ' MB) har sparats i Hämtade filer.';
+      $('expCancel').hidden = true; track('mp3_saved');
+      setTimeout(() => { exp.hidden = true; $('expCancel').hidden = false; }, 6000);
+    } catch (e) {
+      expText.textContent = e.message === 'avbruten' ? 'Avbrutet.' : 'Ljudfilen kunde inte skapas: ' + (e.message || e);
+      setTimeout(() => { exp.hidden = true; }, 4000);
+    }
+  });
+
+  // ---------- läsläge: färger och läslinjal ----------
+  const THEMES = [
+    {id: 'white', name: 'Vit', sheet: '#FFFFFF', ink: '#1F2937'},
+    {id: 'cream', name: 'Kräm', sheet: '#FDF6E3', ink: '#1F2937'},
+    {id: 'blue', name: 'Blå', sheet: '#E6F0FA', ink: '#1F2937'},
+    {id: 'yellow', name: 'Gul', sheet: '#FFF8C6', ink: '#1F2937'},
+    {id: 'green', name: 'Grön', sheet: '#E5F4E3', ink: '#1F2937'},
+    {id: 'pink', name: 'Rosa', sheet: '#FBE6EE', ink: '#1F2937'},
+    {id: 'grey', name: 'Grå', sheet: '#E9ECEF', ink: '#1F2937'},
+    {id: 'dark', name: 'Mörk', sheet: '#1E2430', ink: '#ECEFF4'},
+  ];
+  const themesEl = $('themes');
+  function applyTheme() {
+    const th = THEMES.find(x => x.id === settings.theme) || THEMES[0];
+    document.documentElement.style.setProperty('--sheet', th.sheet);
+    document.documentElement.style.setProperty('--sheetInk', th.ink);
+    document.documentElement.style.setProperty('--sent', th.id === 'dark' ? '#33415C' : '#D9E6FF');
+    themesEl.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === th.id)));
+  }
+  THEMES.forEach(th => {
+    const b = document.createElement('button'); b.className = 'themeBtn'; b.dataset.id = th.id; b.title = th.name; b.textContent = th.name;
+    b.style.background = th.sheet; b.style.color = th.ink;
+    b.addEventListener('click', () => { settings.theme = th.id; save(); applyTheme(); });
+    themesEl.appendChild(b);
+  });
+  if (!settings.theme) settings.theme = 'white';
+  applyTheme();
+  $('lookBtn').addEventListener('click', () => { const l = $('look'); l.hidden = !l.hidden; $('lookBtn').setAttribute('aria-expanded', String(!l.hidden)); });
+  const ruler = document.createElement('div'); ruler.id = 'ruler'; ruler.hidden = true; reader.appendChild(ruler);
+  function placeRuler(lineTopInContent, lineH) {
+    if (!settings.ruler || reader.hidden) { ruler.hidden = true; return; }
+    if (!ruler.isConnected) reader.appendChild(ruler);              // läsrutan töms när ny text läggs in
+    ruler.hidden = false; ruler.style.top = (lineTopInContent - 4) + 'px'; ruler.style.height = (lineH + 8) + 'px';
+  }
+  const lineH = () => parseFloat(getComputedStyle(reader).fontSize) * 1.8;
+  window.__rulerFollow = span => { if (!settings.ruler) return; const r = span.getBoundingClientRect(), c = reader.getBoundingClientRect(); placeRuler(r.top - c.top + reader.scrollTop - (lineH() - r.height) / 2, lineH()); };
+  reader.addEventListener('mousemove', e => {
+    if (!settings.ruler || state === 'playing') return;
+    const c = reader.getBoundingClientRect(); const h = lineH();
+    placeRuler(e.clientY - c.top + reader.scrollTop - h / 2, h);
+  });
+  function applyRuler() {
+    $('rulerBtn').textContent = '📏 Läslinjal: ' + (settings.ruler ? 'på' : 'av');
+    $('rulerBtn').setAttribute('aria-pressed', String(!!settings.ruler));
+    if (!settings.ruler) ruler.hidden = true;
+  }
+  $('rulerBtn').addEventListener('click', () => { settings.ruler = !settings.ruler; save(); applyRuler(); if (curSpan) window.__rulerFollow(curSpan); });
+  applyRuler();
+
+  // ---------- exportera/importera uttalslista ----------
+  $('lexExport').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify({app: 'Uppläsaren', typ: 'uttalslista', version: 1, ord: userLex}, null, 1)], {type: 'application/json'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Uttalslista Uppläsaren.json';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  });
+  const lexFile = $('lexFile');
+  $('lexImport').addEventListener('click', () => lexFile.click());
+  lexFile.addEventListener('change', async () => {
+    const f = lexFile.files[0]; lexFile.value = ''; if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      const list = (Array.isArray(data) ? data : data.ord || []).filter(e => e && typeof e.word === 'string' && typeof e.say === 'string' && e.word.trim() && e.say.trim()).slice(0, 5000);
+      if (!list.length) throw new Error('Filen innehöll inga ord');
+      const map = new Map(userLex.map(e => [e.word.toLowerCase(), e]));
+      let added = 0; for (const e of list) { if (!map.has(e.word.toLowerCase())) added++; map.set(e.word.toLowerCase(), {word: e.word.trim(), say: e.say.trim()}); }
+      userLex = [...map.values()]; saveLex(); renderLex(); clearCache();
+      showWarn(''); statusEl.textContent = 'Uttalslistan importerad: ' + added + ' nya ord, ' + (list.length - added) + ' uppdaterade';
+    } catch (e) { showWarn('Uttalslistan kunde inte läsas: ' + (e.message || e)); }
+  });
 
   // ---------- uttalslista: gränssnitt ----------
   const lex = $('lex'), lexBtn = $('lexBtn'), lexWord = $('lexWord'), lexSay = $('lexSay'), lexList = $('lexList');
