@@ -42,7 +42,7 @@
   textarea.sheet,#reader{font-family:var(--font);font-size:var(--fs);line-height:1.8;letter-spacing:.02em;word-spacing:.08em}
   #reader{white-space:pre-wrap;overflow-wrap:anywhere}
   #reader .w{border-radius:4px;cursor:pointer}
-  #reader .w:hover{background:#F1F5F9}
+  #reader .w:hover{background:var(--hover,#F1F5F9)}
   #reader .w.sent{background:var(--sent)}
   #reader .w.cur{background:var(--word);box-shadow:0 0 0 2px var(--word)}
   .lex{margin:0 20px 8px;padding:12px 14px;border-radius:12px;background:var(--panel);border:1px solid #E7E2D6;font-size:15px}
@@ -202,7 +202,7 @@
 let ORT = null, mkPhon = null;
 let phModule = null, espeak = null, L = null, session = null, cfg = null;
 // En och samma uttalsmotor återanvänds (nya kopior för varje anrop tar för mycket minne), och varje bit fonemiseras för sig.
-let phInst = null, phUses = 0, phLines = null;
+let phInst = null, phUses = 0, phLines = null, phDirty = false;
 async function getPh() {
   if (!phInst || phUses >= 100) {
     phUses = 0;
@@ -211,7 +211,7 @@ async function getPh() {
       instantiateWasm: (imports, cb) => { WebAssembly.instantiate(phModule, imports).then(inst => cb(inst)); return {}; },
       getPreloadedPackage: () => espeak.buffer.slice(0),
       print: line => { if (phLines) phLines.push(line); },
-      printErr: () => {},
+      printErr: () => { phDirty = true; },
     });
   }
   return phInst;
@@ -220,9 +220,12 @@ async function phonemeIdsBatch(texts, espeakVoice) {
   const out = [];
   for (const text of texts) {
     const m = await getPh(); phUses++;
-    phLines = [];
+    phLines = []; phDirty = false;
     try { m.callMain(['-l', espeakVoice, '--input', JSON.stringify([{text}]), '--espeak_data', '/espeak-ng-data']); }
     catch (e) { phInst = null; }                      // motorn avslutades: starta en ny nästa gång
+    // Tecken som espeak saknar svenskt namn för (t.ex. = – … ” ° :) får den att leta efter en engelsk ordlista som inte följer med.
+    // Svaret blir rätt, men motorns minne skadas och den kraschar några anrop senare. Byt därför motor direkt i stället för att vänta på kraschen.
+    if (phDirty) phInst = null;
     const got = phLines.map(l => { try { return JSON.parse(l).phoneme_ids; } catch (e) { return null; } }).filter(Boolean);
     phLines = null;
     if (!got.length) {
@@ -463,7 +466,15 @@ try {
   const FONTS = [{name:'Verdana',css:'Verdana, Tahoma, sans-serif'},{name:'Comic Sans',css:'"Comic Sans MS", sans-serif'},
                  {name:'Standard',css:'"Segoe UI", system-ui, sans-serif'},{name:'Georgia',css:'Georgia, serif'}];
   let settings = {rate:1, voice:'', size:22, font:0, catalog:null};
-  try { Object.assign(settings, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+  try { const saved = JSON.parse(localStorage.getItem(KEY)); if (saved && typeof saved === 'object' && !Array.isArray(saved)) Object.assign(settings, saved); } catch (e) {}
+  // Trasiga eller påhittade värden i webbläsarens lagring får aldrig stoppa sidan
+  const num = (v, lo, hi, def) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def; };
+  const voiceList = l => Array.isArray(l) && l.length && l.every(v => v && typeof v.key === 'string' && typeof v.name === 'string') ? l : null;
+  settings.rate = num(settings.rate, 0.6, 1.6, 1); settings.size = Math.round(num(settings.size, 14, 48, 22));
+  settings.font = Number.isInteger(settings.font) && settings.font >= 0 && settings.font < FONTS.length ? settings.font : 0;
+  settings.voice = typeof settings.voice === 'string' ? settings.voice : '';
+  settings.theme = typeof settings.theme === 'string' ? settings.theme : ''; settings.ruler = settings.ruler === true;
+  settings.catalog = voiceList(settings.catalog); settings.selfCatalog = voiceList(settings.selfCatalog);
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch (e) {} };
   const audio = new Audio(); audio.preservesPitch = true;
   function applyLook() {
@@ -520,8 +531,8 @@ try {
     if (SELF_HOSTED) {                      // rösterna ligger på samma webbplats (voices/manifest.json)
       try {
         const r = await fetch('voices/manifest.json', {credentials: 'omit', cache: 'no-cache'});
-        const list = await r.json();
-        if (list.length) { catalog = list; settings.selfCatalog = list; save(); return; }
+        const list = voiceList(await r.json());
+        if (list) { catalog = list; settings.selfCatalog = list; save(); return; }
       } catch (e) { /* offline: rösterna som redan finns i webbläsaren räcker */ }
       catalog = settings.selfCatalog || catalog; return;
     }
@@ -650,19 +661,22 @@ try {
   }
   // ---------- egen uttalslista (sparas bara i webbläsaren) ----------
   const LEX_KEY = 'upplasaren-uttal-v1';
+  // Bara poster med ord och uttal som text släpps in (gäller både sparad lista och importerad fil)
+  const cleanLex = list => (Array.isArray(list) ? list : [])
+    .filter(e => e && typeof e.word === 'string' && typeof e.say === 'string')
+    .map(e => ({word: e.word.trim().slice(0, 100), say: e.say.trim().slice(0, 200)})).filter(e => e.word && e.say).slice(0, 5000);
   let userLex = [];
-  try { userLex = JSON.parse(localStorage.getItem(LEX_KEY)) || []; } catch (e) {}
+  try { userLex = cleanLex(JSON.parse(localStorage.getItem(LEX_KEY))); } catch (e) {}
   const saveLex = () => { try { localStorage.setItem(LEX_KEY, JSON.stringify(userLex)); } catch (e) {} };
 
   let synthQueue = Promise.resolve();
-  function synth(t) {           // en syntes i taget, i röstmotorns egen tråd
-    const job = synthQueue.then(async () => {
+  function queued(fn) { const job = synthQueue.then(fn); synthQueue = job.catch(() => {}); return job; }   // en syntes i taget, i röstmotorns egen tråd
+  function synth(t) {
+    return queued(async () => {
       const eng = await engine(); if (!voice) throw new Error('Ingen röst');
       const r = await eng.call({type: 'synth', text: t, userLex});
       return URL.createObjectURL(wavBlob(r.pcm, r.sr));
     });
-    synthQueue = job.catch(() => {});
-    return job;
   }
 
   // ---------- text → läsvy ----------
@@ -681,14 +695,24 @@ try {
   }
   function wordAt(idx) { let lo = 0, hi = words.length - 1, a = -1;
     while (lo <= hi) { const mid = (lo + hi) >> 1; if (words[mid].start <= idx) { a = mid; lo = mid + 1; } else hi = mid - 1; } return a; }
+  // Text utan mellanslag (t.ex. en lång webbadress) delas efter 300 tecken så att rösten inte får för mycket på en gång
+  const longCut = (t, from) => { let e = from + 300; const c = t.charCodeAt(e); if (c >= 0xDC00 && c <= 0xDFFF) e++; return e; };
   const skipWs = i => { while (i < text.length && /\s/.test(text[i])) i++; return i; };
   function sentenceEnd(from) {
     const re = /[.!?…]+["”’»)\]]*(?=\s)|\n/g; re.lastIndex = from; const m = re.exec(text);
     let end = m ? m.index + m[0].length : text.length;
-    if (end - from > 300) { const sp = text.lastIndexOf(' ', from + 300); if (sp > from) end = sp; }
+    if (end - from > 300) { const sp = text.lastIndexOf(' ', from + 300); end = sp > from ? sp : longCut(text, from); }
     return end;
   }
-  function chunkAt(p) { p = skipWs(p); return p >= text.length ? null : {p, end: sentenceEnd(p)}; }
+  // Bitar utan bokstäver eller siffror (bara skiljetecken, emojier) hoppas över: där finns inget att läsa upp
+  function chunkAt(p) {
+    for (;;) {
+      p = skipWs(p); if (p >= text.length) return null;
+      const end = sentenceEnd(p);
+      if (/[\p{L}\p{N}]/u.test(text.slice(p, end))) return {p, end};
+      p = end;
+    }
+  }
 
   // ---------- markering ----------
   let curSpan = null, sentSpans = [];
@@ -727,8 +751,15 @@ try {
   const cache = new Map();
   function fetchChunk(c) {
     const key = c.p + '|' + c.end + '|' + (voice && voice.key);
-    if (!cache.has(key)) { const pr = synth(text.slice(c.p, c.end)); pr.catch(() => cache.delete(key)); cache.set(key, pr); }
-    return cache.get(key);
+    let pr = cache.get(key);
+    if (pr) cache.delete(key);                      // flytta sist: senast använd
+    else { pr = synth(text.slice(c.p, c.end)); pr.catch(() => { if (cache.get(key) === pr) cache.delete(key); }); }
+    cache.set(key, pr);
+    while (cache.size > 8) {                        // äldre meningar släpps så att minnet inte växer under en lång text
+      const [old, oldPr] = cache.entries().next().value; cache.delete(old);
+      oldPr.then(u => URL.revokeObjectURL(u)).catch(() => {});
+    }
+    return pr;
   }
   function clearCache() { cache.forEach(pr => pr.then(u => URL.revokeObjectURL(u)).catch(() => {})); cache.clear(); }
 
@@ -751,6 +782,7 @@ try {
     catch (e) { clearTimeout(slow); if (my === session) setState('idle', 'Kunde inte läsa upp: ' + (e.message || e)); return; }
     clearTimeout(slow);
     if (my !== session) return;
+    if (state !== 'playing') return;               // pausad medan rösten förbereddes: Fortsätt börjar om på den här meningen
     statusEl.textContent = 'Läser upp…';
     const next = chunkAt(c.end); if (next) fetchChunk(next);
 
@@ -768,7 +800,7 @@ try {
     try { await audio.play(); } catch (e) { if (my === session) setState('paused'); return; }
     const tick = () => {
       if (my !== session || ct !== chunkSeq) return;
-      if (!audio.paused && audio.duration) {
+      if (!audio.paused && !audio.ended && audio.duration) {
         const lead = 0.1, d = Math.max(0.1, audio.duration - lead * 2);
         const f = Math.min(0.999, Math.max(0, (audio.currentTime - lead) / d)) * total;
         let k = 0; while (k + 1 < ws.length && ws[k + 1].at <= f) k++;
@@ -782,8 +814,9 @@ try {
     if (!playedOnce && voice) { playedOnce = true; track('play'); }
     if (!voice) return;
     if (input.value !== text) buildReader();
+    if (!text.trim()) { if (!reader.hidden) showEditor(); else input.focus(); setState('idle'); return; }   // inget att läsa: stanna i textrutan
     if (reader.hidden) { input.hidden = true; reader.hidden = false; reader.focus({preventScroll: true}); }
-    if (!text.trim()) return;
+    showWarn('');                                  // en gammal varning ska inte ligga kvar när uppläsningen går igång
     const my = ++session; audio.pause(); userScrollUntil = 0; lastLineTop = null;
     setState('playing'); playChunk(p, my);
   }
@@ -816,15 +849,15 @@ try {
   document.addEventListener('keydown', e => {
     if (!((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'a')) return;
     const a = document.activeElement;
-    if (a && (a.tagName === 'INPUT' || (a.tagName === 'TEXTAREA' && !a.hidden))) return;   // fälten sköter det själva
+    if (a && ((a.tagName === 'INPUT' && a.type === 'text') || (a.tagName === 'TEXTAREA' && !a.hidden))) return;   // textfälten sköter det själva
     e.preventDefault();
     if (!reader.hidden) { const r = document.createRange(); r.selectNodeContents(reader); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
     else { input.focus(); input.select(); }
   });
   document.addEventListener('keydown', e => {
     if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); if (!playBtn.disabled) playBtn.click(); }
-    else if (e.key === 'Escape') { e.preventDefault(); stop(); }
-    else if (e.key === ' ' && !reader.hidden && !/^(BUTTON|SELECT|INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) { e.preventDefault(); if (!playBtn.disabled) playBtn.click(); }
+    else if (e.key === 'Escape') { if (document.querySelector('dialog[open]')) return; e.preventDefault(); stop(); }   // i en öppen ruta stänger Esc rutan
+    else if (e.key === ' ' && !reader.hidden && !document.querySelector('dialog[open]') && !/^(BUTTON|SELECT|INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) { e.preventDefault(); if (!playBtn.disabled) playBtn.click(); }
   });
   window.addEventListener('pagehide', () => audio.pause());
 
@@ -862,35 +895,56 @@ try {
   const lame = () => lameP || (lameP = loadScript('b-lame').then(() => window.lamejs));
 
   // ---------- öppna filer (läses bara här i webbläsaren) ----------
+  const MAX_FILE = 100e6, MAX_XML = 60e6;       // spärrar mot jättefiler och "zip-bomber" som annars kan låsa webbläsaren
+  async function inflate(data) {
+    const rd = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+    const parts = []; let got = 0;
+    for (;;) {
+      const {done, value} = await rd.read(); if (done) break;
+      got += value.length;
+      if (got > MAX_XML) { rd.cancel().catch(() => {}); throw new Error('Dokumentet är för stort för att öppnas'); }
+      parts.push(value);
+    }
+    return new TextDecoder().decode(await new Blob(parts).arrayBuffer());
+  }
   async function unzipText(buf, name) {
     const dv = new DataView(buf); let eocd = -1;
     for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
     if (eocd < 0) throw new Error('Filen verkar inte vara ett Word-dokument');
-    let p = dv.getUint32(eocd + 16, true);
-    for (let k = 0, n = dv.getUint16(eocd + 10, true); k < n; k++) {
-      const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nlen = dv.getUint16(p + 28, true),
-            elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), lho = dv.getUint32(p + 42, true);
-      const fname = new TextDecoder().decode(new Uint8Array(buf, p + 46, nlen));
-      if (fname === name) {
-        const data = new Uint8Array(buf, lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true), csize);
-        if (method === 0) return new TextDecoder().decode(data);
-        if (method === 8) return new TextDecoder().decode(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
-        throw new Error('Okänd komprimering i filen');
+    const broken = () => new Error('Filen är skadad och kan inte läsas');
+    try {
+      let p = dv.getUint32(eocd + 16, true);
+      for (let k = 0, n = dv.getUint16(eocd + 10, true); k < n; k++) {
+        if (dv.getUint32(p, true) !== 0x02014b50) throw broken();
+        const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nlen = dv.getUint16(p + 28, true),
+              elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), lho = dv.getUint32(p + 42, true);
+        const fname = new TextDecoder().decode(new Uint8Array(buf, p + 46, nlen));
+        if (fname === name) {
+          if (csize > MAX_XML) throw new Error('Dokumentet är för stort för att öppnas');
+          const data = new Uint8Array(buf, lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true), csize);
+          if (method === 0) return new TextDecoder().decode(data);
+          if (method === 8) return await inflate(data);
+          throw new Error('Okänd komprimering i filen');
+        }
+        p += 46 + nlen + elen + clen;
       }
-      p += 46 + nlen + elen + clen;
-    }
+    } catch (e) { if (e instanceof RangeError || e instanceof TypeError) throw broken(); throw e; }
     return null;
   }
   function docxText(xml) {
     const doc = new DOMParser().parseFromString(xml, 'application/xml');
-    const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main', out = [];
+    const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main', MC = 'http://schemas.openxmlformats.org/markup-compatibility/2006', out = [];
+    // Textrutor sparas två gånger i Word-filer (ny och gammal variant). Den gamla (Fallback) hoppas över så att texten inte läses dubbelt.
+    const isFallback = n => n.namespaceURI === MC && n.localName === 'Fallback';
+    const inFallback = n => { for (let a = n.parentNode; a; a = a.parentNode) if (isFallback(a)) return true; return false; };
     for (const para of doc.getElementsByTagNameNS(W, 'p')) {
+      if (inFallback(para)) continue;
       let line = '';
       const walk = n => { for (const c of n.childNodes) {
         if (c.namespaceURI === W && c.localName === 't') line += c.textContent;
         else if (c.namespaceURI === W && (c.localName === 'tab')) line += ' ';
         else if (c.namespaceURI === W && (c.localName === 'br' || c.localName === 'cr')) line += '\n';
-        else if (c.nodeType === 1 && !(c.namespaceURI === W && c.localName === 'p')) walk(c);
+        else if (c.nodeType === 1 && !(c.namespaceURI === W && c.localName === 'p') && !isFallback(c)) walk(c);
       } };
       walk(para); out.push(line);
     }
@@ -898,19 +952,46 @@ try {
   }
   function odtText(xml) {
     const doc = new DOMParser().parseFromString(xml, 'application/xml');
-    const T = 'urn:oasis:names:tc:opendocument:xmlns:text:1.0', out = [];
-    for (const el of doc.getElementsByTagNameNS(T, '*')) if (el.localName === 'p' || el.localName === 'h') out.push(el.textContent);
+    const T = 'urn:oasis:names:tc:opendocument:xmlns:text:1.0', O = 'urn:oasis:names:tc:opendocument:xmlns:office:1.0', out = [];
+    const is = (n, ns, name) => n.namespaceURI === ns && n.localName === name;
+    // Borttagen text (spåra ändringar), kommentarer och fotnotssiffror ska inte läsas upp
+    const skip = n => is(n, T, 'tracked-changes') || is(n, O, 'annotation') || is(n, T, 'note-citation');
+    const isPara = n => is(n, T, 'p') || is(n, T, 'h');
+    function para(el) {
+      const nested = [];
+      const inline = n => { let s = ''; for (const c of n.childNodes) {
+        if (c.nodeType === 3 || c.nodeType === 4) s += c.nodeValue.replace(/\s+/g, ' ');
+        else if (c.nodeType !== 1 || skip(c)) continue;
+        else if (is(c, T, 's')) s += ' '.repeat(Math.min(50, Number(c.getAttributeNS(T, 'c')) || 1));
+        else if (is(c, T, 'tab')) s += ' ';
+        else if (is(c, T, 'line-break')) s += '\n';
+        else if (isPara(c)) nested.push(c);             // text i ramar och fotnoter läses efter stycket, en gång
+        else s += inline(c);
+      } return s; };
+      out.push(inline(el)); nested.forEach(para);
+    }
+    const walk = n => { for (const c of n.childNodes) { if (c.nodeType !== 1 || skip(c)) continue; if (isPara(c)) para(c); else walk(c); } };
+    walk(doc);
     return out.join('\n');
   }
   async function pdfText(buf) {
     const lib = await pdfLib();
-    const pdf = await lib.getDocument({data: new Uint8Array(buf), isEvalSupported: false, disableFontFace: true, useSystemFonts: false}).promise;
+    // isEvalSupported: false stänger vägen för elak kod i PDF-typsnitt (CVE-2024-4367). Sidan ritas aldrig, bara texten hämtas.
+    const task = lib.getDocument({data: new Uint8Array(buf), isEvalSupported: false, disableFontFace: true, useSystemFonts: false});
     const pages = [];
-    for (let i = 1; i <= pdf.numPages; i++) {
-      const tc = await (await pdf.getPage(i)).getTextContent();
-      let t = ''; for (const it of tc.items) { t += it.str; if (it.hasEOL) t += '\n'; }
-      pages.push(t);
-    }
+    try {
+      const pdf = await task.promise;
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const tc = await page.getTextContent();
+        let t = ''; for (const it of tc.items) { t += it.str; if (it.hasEOL) t += '\n'; }
+        pages.push(t); page.cleanup();
+      }
+    } catch (e) {
+      if (e && e.name === 'PasswordException') throw new Error('PDF:en är lösenordsskyddad. Spara en kopia utan lösenord och försök igen');
+      if (e && e.name === 'InvalidPDFException') throw new Error('PDF-filen är skadad eller ingen riktig PDF');
+      throw e;
+    } finally { task.destroy().catch(() => {}); }     // släpp minnet (och filens innehåll) direkt
     let t = pages.join('\n\n');
     t = t.replace(/(\p{L})-\n(\p{Ll})/gu, '$1$2')                 // avstavning vid radslut
          .replace(/([^.!?:;\n])\n(?!\n)/g, '$1 ')                  // radbrytningar mitt i meningar
@@ -919,26 +1000,68 @@ try {
     return t.trim();
   }
   function rtfText(s) {
-    return s.replace(/\\par[d]?/g, '\n').replace(/\{\\\*[^{}]*\}/g, '').replace(/\\'([0-9a-f]{2})/gi, (m, h) => new TextDecoder('windows-1252').decode(new Uint8Array([parseInt(h, 16)])))
-            .replace(/\\[a-z]+-?\d* ?/gi, '').replace(/[{}]/g, '').replace(/\n{3,}/g, '\n\n').trim();
+    // Grupper som inte är brödtext: typsnitts- och färgtabeller, dokumentinfo (titel, författare), bilder, sidhuvud m.m.
+    const SKIP = /^(fonttbl|colortbl|stylesheet|info|pict|object|header[lrf]?|footer[lrf]?|footnote|themedata|colorschememapping|latentstyles|datastore|listtable|listoverridetable|rsidtbl|generator|xmlnstbl|fldinst|filetbl|revtbl)$/;
+    const CH = {emdash: 8212, endash: 8211, lquote: 8216, rquote: 8217, ldblquote: 8220, rdblquote: 8221, bullet: 8226};
+    const cp = new TextDecoder('windows-1252'), ucStack = [];
+    let out = '', i = 0, depth = 0, skipAt = 0, uc = 1, pend = 0;
+    const put = ch => { if (pend > 0) { pend--; return; } if (!skipAt) out += ch; };
+    while (i < s.length) {
+      const ch = s[i];
+      if (ch === '{') { depth++; ucStack.push(uc); pend = 0; i++; }
+      else if (ch === '}') { if (skipAt && depth <= skipAt) skipAt = 0; depth--; uc = ucStack.length ? ucStack.pop() : 1; pend = 0; i++; }
+      else if (ch === '\\') {
+        const n = s[i + 1];
+        if (n === "'") { const h = parseInt(s.substr(i + 2, 2), 16); i += 4; if (!isNaN(h)) put(cp.decode(new Uint8Array([h]))); }
+        else if (n === '*') { if (!skipAt) skipAt = depth; i += 2; }
+        else if (n === '\\' || n === '{' || n === '}') { put(n); i += 2; }
+        else if (n === '~') { put(' '); i += 2; }
+        else if (n === '_') { put('-'); i += 2; }
+        else if (n === '\n' || n === '\r') { put('\n'); i += 2; }
+        else {
+          const m = /^([a-zA-Z]+)(-?\d+)? ?/.exec(s.substr(i + 1, 48));
+          if (!m) { i += 2; continue; }
+          i += 1 + m[0].length; pend = 0;
+          const w = m[1], v = m[2] === undefined ? null : parseInt(m[2], 10);
+          if (SKIP.test(w)) { if (!skipAt) skipAt = depth; }
+          else if (/^(par|line|sect|page|row)$/.test(w)) put('\n');
+          else if (w === 'tab' || w === 'cell') put(' ');
+          else if (w === 'uc') uc = v === null ? 1 : Math.max(0, v);
+          else if (w === 'u' && v !== null) { put(String.fromCharCode(v < 0 ? v + 65536 : v)); pend = uc; }
+          else if (CH[w]) put(String.fromCharCode(CH[w]));
+        }
+      }
+      else if (ch === '\r' || ch === '\n') i++;
+      else { put(ch); i++; }
+    }
+    return out.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  function decodeText(buf) {
+    const u = new Uint8Array(buf);
+    if (u.length >= 2 && ((u[0] === 0xFF && u[1] === 0xFE) || (u[0] === 0xFE && u[1] === 0xFF)))      // "Unicode" från Anteckningar (UTF-16)
+      return new TextDecoder(u[0] === 0xFF ? 'utf-16le' : 'utf-16be').decode(buf);
+    const t = new TextDecoder('utf-8').decode(buf);
+    return t.includes(String.fromCharCode(0xFFFD)) ? new TextDecoder('windows-1252').decode(buf) : t;   // äldre svenska textfiler
   }
   async function openFile(file) {
     if (!file) return;
     const name = file.name.toLowerCase();
-    stop(); statusEl.textContent = 'Läser ' + file.name + '…';
+    stop(); showWarn(''); statusEl.textContent = 'Läser ' + file.name + '…';
     try {
+      if (file.size > MAX_FILE) throw new Error('Filen är för stor (över 100 MB)');
       const buf = await file.arrayBuffer(); let t;
       if (name.endsWith('.docx')) t = docxText(await unzipText(buf, 'word/document.xml') || '');
       else if (name.endsWith('.odt')) t = odtText(await unzipText(buf, 'content.xml') || '');
       else if (name.endsWith('.pdf') || file.type === 'application/pdf') t = await pdfText(buf);
       else if (name.endsWith('.doc')) throw new Error('Gamla .doc-filer stöds inte. Spara om filen som .docx i Word');
       else {
-        t = new TextDecoder('utf-8').decode(buf);
-        if (t.includes('�')) t = new TextDecoder('windows-1252').decode(buf);
+        t = decodeText(buf);
         if (name.endsWith('.rtf') || t.startsWith('{\\rtf')) t = rtfText(t);
+        else if (t.includes(String.fromCharCode(0))) throw new Error('Filtypen stöds inte. Öppna en Word-, PDF- eller textfil');
       }
       t = (t || '').replace(/\r\n?/g, '\n').trim();
       if (!t) throw new Error('Hittade ingen text i filen');
+      if (t.length > 5e6) throw new Error('Texten i filen är för lång för att läsas upp (över 5 miljoner tecken)');
       input.value = t; showEditor(); input.scrollTop = 0; input.setSelectionRange(0, 0);
       statusEl.textContent = file.name + ' öppnad. Tryck ▶ Läs upp';
     } catch (e) { showWarn('Filen kunde inte öppnas: ' + (e.message || e)); statusEl.textContent = 'Kunde inte öppna filen'; }
@@ -947,13 +1070,16 @@ try {
   $('openBtn').addEventListener('click', () => fileIn.click());
   fileIn.addEventListener('change', () => { openFile(fileIn.files[0]); fileIn.value = ''; });
   const mainEl = document.querySelector('main');
-  ['dragenter', 'dragover'].forEach(ev => mainEl.addEventListener(ev, e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); mainEl.classList.add('drop'); } }));
-  ['dragleave', 'drop'].forEach(ev => mainEl.addEventListener(ev, () => mainEl.classList.remove('drop')));
-  mainEl.addEventListener('drop', e => { if (e.dataTransfer.files.length) { e.preventDefault(); showWarn(''); openFile(e.dataTransfer.files[0]); } });
+  // Filen kan släppas var som helst på sidan. Utan detta lämnar webbläsaren sidan (och texten) om filen hamnar utanför textrutan.
+  const hasFiles = e => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  ['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => { if (hasFiles(e)) { e.preventDefault(); mainEl.classList.add('drop'); } }));
+  ['dragleave', 'drop', 'dragend'].forEach(ev => document.addEventListener(ev, () => mainEl.classList.remove('drop')));
+  document.addEventListener('drop', e => { if (hasFiles(e)) { e.preventDefault(); if (e.dataTransfer.files.length) openFile(e.dataTransfer.files[0]); } });
 
   // ---------- spara som ljudfil (MP3) ----------
   const exp = $('exp'), expText = $('expText'), expBar = $('expBar').firstElementChild;
-  let expCancel = false;
+  const mp3Btn = $('mp3Btn');
+  let expCancel = false, exporting = false, expTimer = 0;
   $('expCancel').addEventListener('click', () => { expCancel = true; });
   function splitChunks(t) {
     const out = []; let p = 0;
@@ -961,26 +1087,30 @@ try {
     while ((p = ws(p)) < t.length) {
       const re = /[.!?…]+["”’»)\]]*(?=\s)|\n/g; re.lastIndex = p; const m = re.exec(t);
       let end = m ? m.index + m[0].length : t.length;
-      if (end - p > 300) { const sp = t.lastIndexOf(' ', p + 300); if (sp > p) end = sp; }
+      if (end - p > 300) { const sp = t.lastIndexOf(' ', p + 300); end = sp > p ? sp : longCut(t, p); }
       if (/[\p{L}\p{N}]/u.test(t.slice(p, end))) out.push(t.slice(p, end));
       p = end;
     }
     return out;
   }
-  $('mp3Btn').addEventListener('click', async () => {
+  mp3Btn.addEventListener('click', async () => {
+    if (exporting) return;                                   // en ljudfil i taget
     const t = (reader.hidden ? input.value : text).trim();
     if (!t) { showWarn('Klistra in eller öppna en text först.'); return; }
     if (!voice) { showWarn('Vänta tills rösten är klar.'); return; }
-    stop(); showWarn('');
     const chunks = splitChunks(t);
-    exp.hidden = false; expCancel = false; expBar.style.width = '0%';
+    if (!chunks.length) { showWarn('Texten innehåller inga ord att läsa upp.'); return; }
+    stop(); showWarn('');
+    exporting = true; mp3Btn.disabled = true; voiceSel.disabled = true; clearTimeout(expTimer);   // samma röst genom hela filen
+    exp.hidden = false; $('expCancel').hidden = false; expCancel = false; expBar.style.width = '0%';
     expText.textContent = 'Skapar ljudfil… (0 av ' + chunks.length + ' meningar)';
     try {
       const [eng, L] = await Promise.all([engine(), lame()]);
       let enc = null, sr = 22050; const parts = []; const t0 = performance.now();
       for (let i = 0; i < chunks.length; i++) {
         if (expCancel) throw new Error('avbruten');
-        const r = await eng.call({type: 'synth', text: chunks[i], userLex, rate: Number(settings.rate)});
+        const r = await queued(() => eng.call({type: 'synth', text: chunks[i], userLex, rate: Number(settings.rate)}));   // samma kö som uppläsningen
+        if (expCancel) throw new Error('avbruten');
         if (!enc) { sr = r.sr; enc = new L.Mp3Encoder(1, sr, 64); }
         let peak = 0; for (let k = 0; k < r.pcm.length; k++) peak = Math.max(peak, Math.abs(r.pcm[k]));
         const gain = peak > 0.01 ? Math.min(1 / peak, 4) * 0.95 : 1;
@@ -998,12 +1128,12 @@ try {
       a.download = 'Uppläsning ' + new Date().toISOString().slice(0, 10) + '.mp3';
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
       expText.textContent = 'Klar! Ljudfilen (' + (blob.size < 1e6 ? Math.max(1, Math.round(blob.size / 1e3)) + ' kB' : (blob.size / 1e6).toFixed(1) + ' MB') + ') har sparats i Hämtade filer.';
-      $('expCancel').hidden = true; track('mp3_saved');
-      setTimeout(() => { exp.hidden = true; $('expCancel').hidden = false; }, 6000);
+      track('mp3_saved');
+      expTimer = setTimeout(() => { exp.hidden = true; }, 6000);
     } catch (e) {
       expText.textContent = e.message === 'avbruten' ? 'Avbrutet.' : 'Ljudfilen kunde inte skapas: ' + (e.message || e);
-      setTimeout(() => { exp.hidden = true; }, 4000);
-    }
+      expTimer = setTimeout(() => { exp.hidden = true; }, 4000);
+    } finally { exporting = false; mp3Btn.disabled = false; voiceSel.disabled = false; $('expCancel').hidden = true; }
   });
 
   // ---------- läsläge: färger och läslinjal ----------
@@ -1022,7 +1152,8 @@ try {
     const th = THEMES.find(x => x.id === settings.theme) || THEMES[0];
     document.documentElement.style.setProperty('--sheet', th.sheet);
     document.documentElement.style.setProperty('--sheetInk', th.ink);
-    document.documentElement.style.setProperty('--sent', th.id === 'dark' ? '#33415C' : '#D9E6FF');
+    document.documentElement.style.setProperty('--sent', th.id === 'dark' ? '#33415C' : '#C7D9FF');
+    document.documentElement.style.setProperty('--hover', th.id === 'dark' ? '#2C3546' : '#F1F5F9');
     themesEl.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === th.id)));
   }
   THEMES.forEach(th => {
@@ -1066,12 +1197,13 @@ try {
   lexFile.addEventListener('change', async () => {
     const f = lexFile.files[0]; lexFile.value = ''; if (!f) return;
     try {
-      const data = JSON.parse(await f.text());
-      const list = (Array.isArray(data) ? data : data.ord || []).filter(e => e && typeof e.word === 'string' && typeof e.say === 'string' && e.word.trim() && e.say.trim()).slice(0, 5000);
+      if (f.size > 2e6) throw new Error('Filen är för stor för att vara en uttalslista');
+      let data; try { data = JSON.parse(await f.text()); } catch (e) { throw new Error('Filen är inte en uttalslista från Uppläsaren'); }
+      const list = cleanLex(Array.isArray(data) ? data : data && data.ord);
       if (!list.length) throw new Error('Filen innehöll inga ord');
       const map = new Map(userLex.map(e => [e.word.toLowerCase(), e]));
-      let added = 0; for (const e of list) { if (!map.has(e.word.toLowerCase())) added++; map.set(e.word.toLowerCase(), {word: e.word.trim(), say: e.say.trim()}); }
-      userLex = [...map.values()]; saveLex(); renderLex(); clearCache();
+      let added = 0; for (const e of list) { if (!map.has(e.word.toLowerCase())) added++; map.set(e.word.toLowerCase(), e); }
+      userLex = [...map.values()].slice(0, 5000); saveLex(); renderLex(); clearCache();
       showWarn(''); statusEl.textContent = 'Uttalslistan importerad: ' + added + ' nya ord, ' + (list.length - added) + ' uppdaterade';
     } catch (e) { showWarn('Uttalslistan kunde inte läsas: ' + (e.message || e)); }
   });
@@ -1097,7 +1229,7 @@ try {
   lexBtn.addEventListener('click', () => { lex.hidden = !lex.hidden; lexBtn.setAttribute('aria-expanded', String(!lex.hidden)); if (!lex.hidden) lexWord.focus(); });
   $('lexTry').addEventListener('click', () => sayNow(lexSay.value || lexWord.value));
   function addLex() {
-    const word = lexWord.value.trim(), say = lexSay.value.trim();
+    const word = lexWord.value.trim().slice(0, 100), say = lexSay.value.trim().slice(0, 200);
     if (!word || !say) { (word ? lexSay : lexWord).focus(); return; }
     userLex = userLex.filter(e => e.word.toLowerCase() !== word.toLowerCase());
     userLex.push({word, say}); saveLex(); renderLex(); clearCache();

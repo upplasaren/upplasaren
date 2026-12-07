@@ -19,7 +19,8 @@ parts = {
 }
 import json, urllib.parse
 cfg = json.loads((H / 'config.json').read_text())
-parts['%%CONFIG%%'] = json.dumps(cfg, ensure_ascii=False)
+# '<' skrivs som JSON-kod så att ett värde i config.json aldrig kan avsluta skriptblocket (t.ex. '</script>')
+parts['%%CONFIG%%'] = json.dumps(cfg, ensure_ascii=False).replace('<', chr(92) + 'u003c')
 parts['%%CSP_EXTRA%%'] = (' ' + '{0.scheme}://{0.netloc}'.format(urllib.parse.urlparse(cfg['statsUrl']))) if cfg.get('statsUrl') else ''
 for k, v in parts.items():
     assert t.count(k) == 1, k

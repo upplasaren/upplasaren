@@ -31,7 +31,7 @@ Inställningar finns i `build/config.json`:
 | `sourceUrl` | Länk för knappen *Källkod på GitHub*. Tomt = knappen döljs. |
 | `statsUrl`, `statsKey` | Supabase-projektets URL och anon-nyckel för anonym räkning. Tomt = ingen räkning alls. Tabellen skapas med `supabase.sql`. |
 
-Den anonyma räkningen skickar bara ett händelsenamn (`open`, `play`, `voice_downloaded`, `school_interest`), aldrig text eller något som identifierar besökaren.
+Den anonyma räkningen skickar bara ett händelsenamn (`open`, `play`, `voice_downloaded`, `mp3_saved`, `school_interest`), aldrig text eller något som identifierar besökaren.
 
 ## Licenser och källor
 
