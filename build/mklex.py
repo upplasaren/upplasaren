@@ -3,7 +3,7 @@ H = pathlib.Path(__file__).parent
 from piper_tts.phonemize_espeak import EspeakPhonemizer
 p = EspeakPhonemizer(piper_tts.__path__[0] + '/espeak-ng-data')
 V = 'aeiouyøœɑɔɛɪɵʉʊəʏ'
-INV = set(' abdefhijklmnoprstuvwyøŋœɑɔɕɖəɛɡɧɪɭɳɵʂʃʈʉʊʲˈˌː')
+INV = set(' abdefhijklmnoprstuvwxyøŋœɑɔɕɖəɛɡɧɪɭɳɵʂʃʈʉʊʲˈˌː')
 def clean(ipa):
     ipa = ipa.split(',')[0].strip().strip('/')
     ipa = ipa.replace('²', '').replace('g', 'ɡ').replace('ä', 'ɛ').replace('w', 'v').replace('x', 'k').replace('ʏ', 'y')
@@ -20,6 +20,8 @@ def clean(ipa):
             rest = re.sub('ɛ(?!ː)(?=[nrtlsd]{0,2}$)', 'ə', rest)
             rest = re.sub('ɛ(?!ː)(?=[nrtls][' + V + '])', 'ə', rest)
             ipa = head + 'ˈ' + nuc + rest
+    # Sje-ljudet skrivs som espeak gör (sx), inte ɧ som rösten aldrig tränats på
+    ipa = ipa.replace('ɧ', 'sx')
     # Rösten låter bättre med r + konsonant än med svenska retroflexer (kartan: kˈɑːrtan, inte kˈɑːʈan)
     ipa = re.sub('[ʈɖɳʂɭ]+', lambda m: 'r' + m.group(0).translate(str.maketrans('ʈɖɳʂɭ', 'tdnsl')), ipa)
     # -ör i lånord låter rätt med kort öppet ö (frisör: frɪsˈœr)
@@ -62,6 +64,8 @@ REV = {v[0]: k for k, v in IDMAP.items()}
 out = json.loads(subprocess.run(['node', str(H / 'wasm_espeak.cjs')], input=json.dumps(words), capture_output=True, text=True, check=True).stdout)
 assert len(out) == len(words), (len(out), len(words))
 res = {w: ''.join(REV.get(i, '') for i in ids if i not in (0, 1, 2)).strip() for w, ids in zip(words, out)}
+ESPEAK_INV = set(''.join(res.values()))
+json.dump(sorted(ESPEAK_INV), open(H / 'espeak_inventory.json', 'w'), ensure_ascii=False)
 lex = {}
 VOWELONLY = {}
 for w, ipa in d.items():
@@ -76,7 +80,7 @@ for w, ipa in d.items():
         lex[w] = ipa
         if not (n1 >= 2 and (s1 != s2 or n1 != n2)): VOWELONLY[w] = (ipa, res[w])
 print('ord i ordlistan:', len(d), '| betoning skiljer:', len(lex))
-for w in ['frisör','kartan','karta','konkurrent','barnslig','recension','recensionen','tjock','redskap','hand','kök','förkläde','noggrann','specifik','hygien','smet','flicka','pojke','köpa','köper','tänka','tänker','anföra','anför','anta','antar','avgå','avgår','klimat','spontan','resultat','kultur','recept','minut','procent','analys','tomat','elev','kritik','transport','hygien','salt','pasta','vatten','kokar','flicka']:
+for w in ['station','information','sked','chef','frisör','kartan','karta','konkurrent','barnslig','recension','recensionen','tjock','redskap','hand','kök','förkläde','noggrann','specifik','hygien','smet','flicka','pojke','köpa','köper','tänka','tänker','anföra','anför','anta','antar','avgå','avgår','klimat','spontan','resultat','kultur','recept','minut','procent','analys','tomat','elev','kritik','transport','hygien','salt','pasta','vatten','kokar','flicka']:
     print(f'{w:10} lista={d.get(w)}  espeak={res.get(w)}  -> {"RÄTTAS" if w in lex else "-"}')
 full = {w: (ipa if w in lex else '=' + ipa) for w, ipa in d.items()}
 full.pop('förtrycka', None)
