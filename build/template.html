@@ -8,7 +8,7 @@
 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co%%CSP_EXTRA%%; media-src blob:; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>Uppläsaren</title>
 <style>
   :root{--bg:#FBF6E9;--panel:#fff;--ink:#1F2937;--muted:#6B7280;--accent:#2563EB;--word:#FFD166;--sent:#E3EEFF;
@@ -77,14 +77,15 @@
   details ul{line-height:1.7;margin:6px 0 0;padding-left:22px}
   #moreBtn,.mobileOnly{display:none}
   /* ---------- mobil: textrutan får skärmen, knapparna samlas i en list längst ner ---------- */
-  @media (max-width:760px){
+  @media (max-width:760px),(max-height:500px) and (max-width:1000px){
     html,body{height:100dvh}
+    html{scroll-padding-bottom:calc(78px + env(safe-area-inset-bottom))}   /* fält som får fokus rullas inte in under knapplisten */
     header{padding:10px 14px 2px;gap:8px}
     h1{font-size:19px}
     .badge .long,header .hbtn,details{display:none}
-    #status{flex-basis:100%;order:5;margin-left:0;font-size:13px;min-height:18px}
+    #status{flex-basis:100%;order:5;margin-left:0;font-size:13px;min-height:18px;color:#4B5563}
     .note,.lex{margin:0 10px 8px}
-    main{padding:2px 10px calc(78px + env(safe-area-inset-bottom));min-height:40vh}
+    main{padding:2px 10px calc(78px + env(safe-area-inset-bottom));min-height:max(40vh,calc(230px + env(safe-area-inset-bottom)))}
     .sheet{padding:16px 16px;border-radius:12px}
     .toolbar{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:10px 10px calc(10px + env(safe-area-inset-bottom));
       background:var(--bg);border-top:1px solid #E7E2D6;box-shadow:0 -4px 16px rgba(31,41,55,.08);gap:8px;flex-wrap:nowrap}
@@ -93,17 +94,31 @@
     #stop,#moreBtn{display:block;padding:12px 12px;font-size:16px;white-space:nowrap}
     .rateGrp input[type=range]{flex:1}
     #rateVal{min-width:38px;font-size:14px}
-    body.more .toolbar{flex-wrap:wrap;max-height:78dvh;overflow:auto}
+    body.more .toolbar{flex-wrap:wrap;max-height:78vh;max-height:calc(100dvh - 56px);overflow:auto;overscroll-behavior:contain}
     body.more .toolbar>*:not(input){display:flex}
     body.more .toolbar>button:not(#play):not(#stop):not(#moreBtn){flex:1 1 calc(50% - 8px);justify-content:center;padding:12px 8px}
-    body.more .toolbar>.group{flex:1 1 100%;justify-content:center}
-    body.more .toolbar select{flex:1;max-width:none}
+    body.more .toolbar>.group{flex:1 1 100%;justify-content:center;min-width:0}
+    body.more .toolbar select{flex:1;max-width:none;min-width:0}
     body.more .toolbar .mobileOnly{display:flex}
     body.more #play,body.more #stop,body.more #moreBtn{order:-1}
-    body.more #play{flex:1 1 40%}
+    body.more #play{flex:1 1 30%}
     .lexRow input{width:100%}
     .lexItem{flex-wrap:wrap} .lexItem .w1{min-width:0}
     .dlg{padding:18px 18px;width:calc(100% - 20px)}
+    /* tryckytor: minst 44 px höga */
+    button,select,.lexRow input{min-height:44px}
+    .themeBtn{height:44px}
+    .lexItem button{padding:8px 12px}
+    .rateGrp input[type=range]{height:36px}
+    .lexHead .mobileOnly{display:inline-flex;align-items:center;margin-left:auto}
+    .lexHead .muted{flex-basis:100%;order:3}
+    .deskOnly{display:none}
+  }
+  /* liggande telefon: status på samma rad som rubriken, och fler knappar per rad i Mer-menyn */
+  @media (max-width:760px) and (min-width:540px) and (max-height:500px),(max-height:500px) and (min-width:761px) and (max-width:1000px){
+    #status{flex-basis:auto;order:0;margin-left:auto;text-align:right}
+    body.more .toolbar>button:not(#play):not(#stop):not(#moreBtn){flex:1 1 calc(25% - 8px)}
+    body.more .toolbar>.group{flex:1 1 calc(50% - 8px)}
   }
   kbd{background:#F3F4F6;border:1px solid #D1D5DB;border-bottom-width:2px;border-radius:5px;padding:1px 6px;font-size:13px}
 </style>
@@ -136,11 +151,11 @@
   <input type="file" id="fileIn" accept=".docx,.odt,.pdf,.txt,.md,.rtf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text" hidden>
 </div>
 <div id="look" class="lex" hidden>
-  <div class="lexHead"><b>Läsläge</b><span class="muted">Välj bakgrundsfärg och slå på läslinjalen. Inställningarna sparas i webbläsaren.</span></div>
+  <div class="lexHead"><b>Läsläge</b><button class="mobileOnly panelClose" data-btn="lookBtn">✕ Stäng</button><span class="muted">Välj bakgrundsfärg och slå på läslinjalen. Inställningarna sparas i webbläsaren.</span></div>
   <div class="lexRow" id="themes"></div>
   <div class="lexRow">
     <button id="rulerBtn" aria-pressed="false">📏 Läslinjal: av</button>
-    <span class="muted">Linjalen följer raden som läses, eller musen när inget läses.</span>
+    <span class="muted">Linjalen följer raden som läses<span class="deskOnly">, eller musen när inget läses</span>.</span>
   </div>
   <div class="lexRow">
     <b>Mellanrum</b>
@@ -151,7 +166,7 @@
 </div>
 <div id="lex" class="lex" hidden>
   <div class="lexHead">
-    <b>Egen uttalslista</b>
+    <b>Egen uttalslista</b><button class="mobileOnly panelClose" data-btn="lexBtn">✕ Stäng</button>
     <span class="muted">Skriv ordet och hur det ska låta. Tryck 🔊 för att höra. Listan sparas bara i den här webbläsaren.</span>
   </div>
   <div class="lexRow">
@@ -892,10 +907,11 @@ try {
   }
   // Låt texten rulla med: håll raden som läses ungefär en tredjedel ner i läsrutan.
   let userScrollUntil = 0, autoScrolling = false;
+  const MOBILE = matchMedia('(max-width:760px),(max-height:500px) and (max-width:1000px)'), tb = $('tb');
   let lastLineTop = null;
   function follow(r, c) {
     if (Date.now() < userScrollUntil) return;
-    const top = Math.max(c.top, 0), bottom = Math.min(c.bottom, window.innerHeight);
+    const top = Math.max(c.top, 0), bottom = Math.min(c.bottom, window.innerHeight, MOBILE.matches ? tb.getBoundingClientRect().top : Infinity);   // mobil: knapplisten ligger över sidans nederkant
     const visible = bottom - top; if (visible <= 0) return;
     const lineTop = r.top - c.top + reader.scrollTop;            // radens läge i texten
     const onScreen = r.top >= top && r.bottom <= bottom;
@@ -982,6 +998,10 @@ try {
     if (input.value !== text) buildReader();
     if (!text.trim()) { if (!reader.hidden) showEditor(); else input.focus(); setState('idle'); return; }   // inget att läsa: stanna i textrutan
     if (reader.hidden) { input.hidden = true; reader.hidden = false; reader.focus({preventScroll: true}); }
+    if (MOBILE.matches) {                          // mobil: ligger texten utanför skärmen (en panel är öppen ovanför) rullas sidan dit
+      const c = reader.getBoundingClientRect(), lim = tb.getBoundingClientRect().top;
+      if (c.top < 0 || c.bottom > lim + 1) reader.scrollIntoView({block: 'end'});      // scroll-padding håller den ovanför knapplisten
+    }
     showWarn('');                                  // en gammal varning ska inte ligga kvar när uppläsningen går igång
     const my = ++session; audio.pause(); tickFor = 0; userScrollUntil = 0; lastLineTop = null;   // tickFor = 0: det gamla ljudet får aldrig fortsättas efter ett hopp
     setState('playing'); playChunk(p, my);
@@ -1023,7 +1043,7 @@ try {
   });
   document.addEventListener('keydown', e => {
     if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); if (!playBtn.disabled) playBtn.click(); }
-    else if (e.key === 'Escape') { if (document.querySelector('dialog[open]')) return; e.preventDefault(); stop(); }   // i en öppen ruta stänger Esc rutan
+    else if (e.key === 'Escape') { if (document.querySelector('dialog[open]')) return; e.preventDefault(); if (document.body.classList.contains('more')) { setMore(false); moreBtn.focus(); } else stop(); }   // i en öppen ruta stänger Esc rutan
     else if (e.key === ' ' && !reader.hidden && !document.querySelector('dialog[open]') && !/^(BUTTON|SELECT|INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) { e.preventDefault(); if (!playBtn.disabled) playBtn.click(); }
   });
   window.addEventListener('pagehide', () => audio.pause());
@@ -1040,6 +1060,9 @@ try {
   const setMore = open => { document.body.classList.toggle('more', open); moreBtn.setAttribute('aria-expanded', String(open)); moreBtn.textContent = open ? '✕ Stäng' : '☰ Mer'; };
   moreBtn.addEventListener('click', () => setMore(!document.body.classList.contains('more')));
   ['lexBtn', 'lookBtn', 'openBtn', 'mp3Btn', 'edit', 'clear', 'schoolBtn2', 'aboutBtn2', 'play'].forEach(id => $(id).addEventListener('click', () => setMore(false)));
+  document.addEventListener('pointerdown', e => { if (document.body.classList.contains('more') && !e.target.closest('#tb')) setMore(false); });   // tryck utanför menyn stänger den
+  MOBILE.addEventListener('change', e => { if (!e.matches) setMore(false); });                // bredare fönster: ingen meny kvar i öppet läge
+  document.querySelectorAll('.panelClose').forEach(b => b.addEventListener('click', () => $(b.dataset.btn).click()));
   $('aboutBtn').addEventListener('click', () => aboutDlg.showModal());
   document.querySelectorAll('.dlgClose').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
   [schoolDlg, aboutDlg].forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
