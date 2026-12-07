@@ -186,7 +186,7 @@ const phonemeIds = async (text, ev) => (await phonemeIdsBatch([text], ev))[0];
 // Svensk uttalsordlista (ipa-dict / Folkets lexikon, CC BY-SA). "="-ord uttalar espeak redan rätt.
 const VOW = /[aeiouyøœɑɔɛɪɵʉʊə]+/g;
 const syllables = ipa => (ipa.match(VOW) || []).length;
-const SUF = [['arnas','aɳas'],['ernas','əɳas'],['ornas','ʊɳas'],['arna','aɳa'],['erna','əɳa'],['orna','ʊɳa'],['ande','andə'],['ende','əndə'],
+const SUF = [['arnas','arnas'],['ernas','ərnas'],['ornas','ʊrnas'],['arna','arna'],['erna','ərna'],['orna','ʊrna'],['ande','andə'],['ende','əndə'],
              ['ens','əns'],['ets','əts'],['ade','adə'],['de','də'],['ar','ar'],['er','ər'],['or','ʊr'],['et','ət'],['en','ən'],['na','na'],
              ['ns','ns'],['ts','ts'],['at','at'],['t','t'],['s','s'],['n','n'],['a','a'],['r','r']];
 const STRIP_OK = new Set(['or','orna','ornas','ar','arna','arnas','er','erna','ernas']);
@@ -227,20 +227,20 @@ function resolveWord(w, L) {
 }
 // Ord som espeak uttalar fel på svenska. Rätt uttal anges med espeaks svenska ljudtecken.
 const BUILTIN_IPA = {
-  'varsam':'vˈɑːʂam','varsamt':'vˈɑːʂamt','varsamma':'vˈɑːʂama','spaghetti':'spaɡˈɛtːɪ','spaghettin':'spaɡˈɛtːɪn',
+  'varsam':'vˈɑːrsam','varsamt':'vˈɑːrsamt','varsamma':'vˈɑːrsama','spaghetti':'spaɡˈɛtːɪ','spaghettin':'spaɡˈɛtːɪn',
   'spagetti':'spaɡˈɛtːɪ','spagettin':'spaɡˈɛtːɪn','spaghettis':'spaɡˈɛtːɪs','spagettis':'spaɡˈɛtːɪs','spaghettisås':'spaɡˈɛtːɪsˌoːs','spagettisås':'spaɡˈɛtːɪsˌoːs',
   'broccoli':'brˈɔkːɔlɪ','broccolin':'brˈɔkːɔlɪn','zucchini':'sɵkˈiːnɪ','zucchinin':'sɵkˈiːnɪn','risotto':'rɪsˈɔtːʊ','risotton':'rɪsˈɔtːʊn',
   'lasagne':'lasˈanjə','lasagnen':'lasˈanjən','gratäng':'ɡratˈɛŋ','gratängen':'ɡratˈɛŋən','croissant':'krɔasˈaŋ','croissanter':'krɔasˈaŋər',
-  'yoghurt':'jˈoːɡɵʈ','yoghurten':'jˈoːɡɵʈən','nougat':'nˈuːɡat','marinad':'marɪnˈɑːd','marinaden':'marɪnˈɑːdən',
+  'yoghurt':'jˈoːɡɵrt','yoghurten':'jˈoːɡɵrtən','nougat':'nˈuːɡat','marinad':'marɪnˈɑːd','marinaden':'marɪnˈɑːdən',
   'avokado':'avʊkˈɑːdʊ','avokadon':'avʊkˈɑːdʊn','vanilj':'vanˈɪlj','kanel':'kanˈeːl','gelatin':'ɧɛlatˈiːn','oregano':'ʊrˈeːɡanʊ',
   'basilika':'basˈiːlɪka','chorizo':'ɕʊrˈiːsʊ','hamburgare':'hˈambɵrjarə','ketchup':'kˈɛtɕɵp','majonnäs':'majɔnˈɛːs','majonnäsen':'majɔnˈɛːsən',
   'köttbullar':'ɕˈœtbɵlar','köttbullarna':'ɕˈœtbɵlarna','hygien':'hyɡɪˈeːn','hygienen':'hyɡɪˈeːnən','kolhydrater':'kˈoːlhydrˌɑːtər',
   'kalcium':'kˈalsɪɵm','fibrer':'fˈiːbrər','grader':'ɡrˈɑːdər','matsked':'mˈɑːtɧeːd','matskedar':'mˈɑːtɧeːdar','tesked':'tˈeːɧeːd','teskedar':'tˈeːɧeːdar',
   'reducera':'rɛdɵsˈeːra','allergi':'alɛrɡˈiː','allergier':'alɛrɡˈiːər','vegetarisk':'vɛɡɛtˈɑːrɪsk','vegan':'vɛɡˈɑːn',
-  'bakterier':'baktˈeːrɪər','bakterierna':'baktˈeːrɪəɳa','salmonella':'salmʊnˈɛla','eleven':'elˈeːvɛn','elev':'elˈeːv','elever':'elˈeːvɛr',
-  'eleverna':'elˈeːvɛɳa','elevens':'elˈeːvɛns','resonerar':'rɛsʊnˈeːrar','resonera':'rɛsʊnˈeːra','utvecklat':'ˈʉːtvɛklat',
+  'bakterier':'baktˈeːrɪər','bakterierna':'baktˈeːrɪərna','salmonella':'salmʊnˈɛla','eleven':'elˈeːvɛn','elev':'elˈeːv','elever':'elˈeːvɛr',
+  'eleverna':'elˈeːvɛrna','elevens':'elˈeːvɛns','resonerar':'rɛsʊnˈeːrar','resonera':'rɛsʊnˈeːra','utvecklat':'ˈʉːtvɛklat',
   'välutvecklat':'vˈɛːlʉːtvɛklat','laktos':'laktˈoːs','blanchera':'blaŋɧˈeːra','kastrull':'kastrˈɵl','kastrullen':'kastrˈɵlən',
-  'tortilla':'tɔʈˈɪlja','tortillas':'tɔʈˈɪljas','guacamole':'ɡwakamˈoːlə','quiche':'kˈiːʃ','baguette':'baɡˈɛt','müsli':'mˈyːslɪ',
+  'tortilla':'tɔrtˈɪlja','tortillas':'tɔrtˈɪljas','guacamole':'ɡwakamˈoːlə','quiche':'kˈiːʃ','baguette':'baɡˈɛt','müsli':'mˈyːslɪ',
   'curry':'kˈɵry','nachos':'nˈatɕʊs','chili':'ɕˈiːlɪ','wok':'vˈɔk','champinjoner':'ɧampɪnjˈuːnər','buljong':'bɵljˈɔŋ',
   'klimat':'klɪmˈɑːt','klimatet':'klɪmˈɑːtət','klimatets':'klɪmˈɑːtəts','spontan':'spʊntˈɑːn','spontant':'spʊntˈɑːnt','spontana':'spʊntˈɑːna',
   'second hand':'sˈɛkɔnd hˈɛnd',
@@ -249,12 +249,12 @@ const BUILTIN_IPA = {
   'noggrann':'nˈʊɡran','noggrant':'nˈʊɡrant','noggranna':'nˈʊɡrana','noggrannhet':'nˈʊɡranhˌeːt','noggrannare':'nˈʊɡranarə',
   'förkläde':'fˈœːrklˌɛːdə','förklädet':'fˈœːrklˌɛːdət','förkläden':'fˈœːrklˌɛːdən','förklädena':'fˈœːrklˌɛːdəna',
   'dolt':'dˈʊlt',
-  'impuls':'ɪmpˈɵls','impulsen':'ɪmpˈɵlsən','impulser':'ɪmpˈɵlsər','impulserna':'ɪmpˈɵlsəɳa','impulsiv':'ɪmpɵlsˈiːv','impulsivt':'ɪmpɵlsˈiːvt','impulsiva':'ɪmpɵlsˈiːva',
+  'impuls':'ɪmpˈɵls','impulsen':'ɪmpˈɵlsən','impulser':'ɪmpˈɵlsər','impulserna':'ɪmpˈɵlsərna','impulsiv':'ɪmpɵlsˈiːv','impulsivt':'ɪmpɵlsˈiːvt','impulsiva':'ɪmpɵlsˈiːva',
   'impulsköp':'ɪmpˈɵlsɕˌøːp','impulsköpet':'ɪmpˈɵlsɕˌøːpət','impulsköpen':'ɪmpˈɵlsɕˌøːpən','impulsköpa':'ɪmpˈɵlsɕˌøːpa','impulsköper':'ɪmpˈɵlsɕˌøːpər','impulsköpte':'ɪmpˈɵlsɕˌøːptə','impulsköpt':'ɪmpˈɵlsɕˌøːpt',
-  'influencer':'ˈɪnflɵənsər','influencers':'ˈɪnflɵənsəʂ','influencern':'ˈɪnflɵənsəɳ','influencerns':'ˈɪnflɵənsəɳs','influencerna':'ˈɪnflɵənsəɳa','influencernas':'ˈɪnflɵənsəɳas',
+  'influencer':'ˈɪnflɵənsər','influencers':'ˈɪnflɵənsərs','influencern':'ˈɪnflɵənsərn','influencerns':'ˈɪnflɵənsərns','influencerna':'ˈɪnflɵənsərna','influencernas':'ˈɪnflɵənsərnas',
   'streaming':'strˈiːmɪŋ','streama':'strˈiːma','streamar':'strˈiːmar','podcast':'pˈɔdkɑːst','podcasten':'pˈɔdkɑːstən','podcasts':'pˈɔdkɑːsts','gaming':'ɡˈɛjmɪŋ',
   'shopping':'ɧˈɔpɪŋ','shoppa':'ɧˈɔpa','shoppar':'ɧˈɔpar','shoppade':'ɧˈɔpadə','online':'ˈɔnlajn','budget':'bˈɵdjət','budgeten':'bˈɵdjətən','budgetar':'bˈɵdjətar',
-  'snacks':'snˈɛks','chips':'ɕˈɪps','chipsen':'ɕˈɪpsən','popcorn':'pˈɔpkɔɳ','smoothie':'smˈuːdɪ','smoothies':'smˈuːdɪs','brunch':'brˈanɧ','cookies':'kˈʊkɪs',
+  'snacks':'snˈɛks','chips':'ɕˈɪps','chipsen':'ɕˈɪpsən','popcorn':'pˈɔpkɔrn','smoothie':'smˈuːdɪ','smoothies':'smˈuːdɪs','brunch':'brˈanɧ','cookies':'kˈʊkɪs',
   'muffins':'mˈafɪns','muffin':'mˈafɪn','cheesecake':'ɕˈiːskɛjk','pancakes':'pˈɛnkɛjks','wrap':'rˈɛp','wraps':'rˈɛps','take away':'tˈɛjk ɛvˈɛj','takeaway':'tˈɛjkɛvˌɛj',
   'fast food':'fˈɑːst fˈuːd','fast fashion':'fˈɑːst fˈɛɧən','design':'dɪsˈajn','designen':'dɪsˈajnən','designer':'dɪsˈajnər','designade':'dɪsˈajnadə',
   'sponsor':'spˈɔnsɔr','sponsra':'spɔnsˈuːra','sponsrar':'spɔnsˈuːrar','sponsrad':'spɔnsˈuːrad','sponsrat':'spɔnsˈuːrat','sponsrade':'spɔnsˈuːradə','second-hand':'sˈɛkɔnd hˈɛnd','secondhand':'sˈɛkɔndhˌɛnd',

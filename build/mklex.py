@@ -20,6 +20,11 @@ def clean(ipa):
             rest = re.sub('ɛ(?!ː)(?=[nrtlsd]{0,2}$)', 'ə', rest)
             rest = re.sub('ɛ(?!ː)(?=[nrtls][' + V + '])', 'ə', rest)
             ipa = head + 'ˈ' + nuc + rest
+    # Rösten låter bättre med r + konsonant än med svenska retroflexer (kartan: kˈɑːrtan, inte kˈɑːʈan)
+    ipa = re.sub('[ʈɖɳʂɭ]+', lambda m: 'r' + m.group(0).translate(str.maketrans('ʈɖɳʂɭ', 'tdnsl')), ipa)
+    # -ör i lånord låter rätt med kort öppet ö (frisör: frɪsˈœr)
+    if len(re.findall('[' + V + ']+', ipa)) >= 2:
+        ipa = re.sub('ˈøːr$', 'ˈœr', ipa)
     return ipa
 def syl(ipa):
     s = re.sub(r'ː', '', ipa); out = []; n = 0; i = 0
@@ -71,7 +76,7 @@ for w, ipa in d.items():
         lex[w] = ipa
         if not (n1 >= 2 and (s1 != s2 or n1 != n2)): VOWELONLY[w] = (ipa, res[w])
 print('ord i ordlistan:', len(d), '| betoning skiljer:', len(lex))
-for w in ['recension','recensionen','tjock','redskap','hand','kök','förkläde','noggrann','specifik','hygien','smet','flicka','pojke','köpa','köper','tänka','tänker','anföra','anför','anta','antar','avgå','avgår','klimat','spontan','resultat','kultur','recept','minut','procent','analys','tomat','elev','kritik','transport','hygien','salt','pasta','vatten','kokar','flicka']:
+for w in ['frisör','kartan','karta','konkurrent','barnslig','recension','recensionen','tjock','redskap','hand','kök','förkläde','noggrann','specifik','hygien','smet','flicka','pojke','köpa','köper','tänka','tänker','anföra','anför','anta','antar','avgå','avgår','klimat','spontan','resultat','kultur','recept','minut','procent','analys','tomat','elev','kritik','transport','hygien','salt','pasta','vatten','kokar','flicka']:
     print(f'{w:10} lista={d.get(w)}  espeak={res.get(w)}  -> {"RÄTTAS" if w in lex else "-"}')
 full = {w: (ipa if w in lex else '=' + ipa) for w, ipa in d.items()}
 full.pop('förtrycka', None)
