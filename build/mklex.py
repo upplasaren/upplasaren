@@ -50,15 +50,13 @@ for l in open(H / 'ipa-dict-sv.txt', encoding='utf-8'):
     if present and present[0] not in d:
         d[present[0]] = present[1]
 words = list(d)
-res = {}
-B = 400
-for i in range(0, len(words), B):
-    batch = words[i:i + B]
-    out = p.phonemize('sv', ' . '.join(batch))
-    if len(out) != len(batch):   # säkerhetsnät: ett ord i taget
-        out = [p.phonemize('sv', w)[0] for w in batch]
-    for w, ph in zip(batch, out):
-        res[w] = ''.join(ph).rstrip('.').strip()
+# Jämför mot samma espeak (WebAssembly) som körs i webbläsaren, inte Pythons nyare version.
+import subprocess
+from piper_tts.phoneme_ids import DEFAULT_PHONEME_ID_MAP as IDMAP
+REV = {v[0]: k for k, v in IDMAP.items()}
+out = json.loads(subprocess.run(['node', str(H / 'wasm_espeak.cjs')], input=json.dumps(words), capture_output=True, text=True, check=True).stdout)
+assert len(out) == len(words), (len(out), len(words))
+res = {w: ''.join(REV.get(i, '') for i in ids if i not in (0, 1, 2)).strip() for w, ids in zip(words, out)}
 lex = {}
 VOWELONLY = {}
 for w, ipa in d.items():
@@ -68,11 +66,12 @@ for w, ipa in d.items():
         m = re.search('[' + V + ']ː?', x.split('ˈ', 1)[1]); return m.group(0) if m else None
     if len(w) <= 3 or 'ˈ' not in res[w]:      # småord (och, på, ta …) sköter espeak bäst
         continue
-    if (n1 >= 2 and (s1 != s2 or n1 != n2)) or (n1 >= 1 and nucleus(ipa) != nucleus(res[w])):
+    consonant_bug = 'x' in res[w] and 'x' not in ipa          # espeaks ch-ljud i t.ex. "recension"
+    if consonant_bug or (n1 >= 2 and (s1 != s2 or n1 != n2)) or (n1 >= 1 and nucleus(ipa) != nucleus(res[w])):
         lex[w] = ipa
         if not (n1 >= 2 and (s1 != s2 or n1 != n2)): VOWELONLY[w] = (ipa, res[w])
 print('ord i ordlistan:', len(d), '| betoning skiljer:', len(lex))
-for w in ['redskap','hand','kök','förkläde','noggrann','specifik','hygien','smet','flicka','pojke','köpa','köper','tänka','tänker','anföra','anför','anta','antar','avgå','avgår','klimat','spontan','resultat','kultur','recept','minut','procent','analys','tomat','elev','kritik','transport','hygien','salt','pasta','vatten','kokar','flicka']:
+for w in ['recension','recensionen','tjock','redskap','hand','kök','förkläde','noggrann','specifik','hygien','smet','flicka','pojke','köpa','köper','tänka','tänker','anföra','anför','anta','antar','avgå','avgår','klimat','spontan','resultat','kultur','recept','minut','procent','analys','tomat','elev','kritik','transport','hygien','salt','pasta','vatten','kokar','flicka']:
     print(f'{w:10} lista={d.get(w)}  espeak={res.get(w)}  -> {"RÄTTAS" if w in lex else "-"}')
 full = {w: (ipa if w in lex else '=' + ipa) for w, ipa in d.items()}
 full.pop('förtrycka', None)
