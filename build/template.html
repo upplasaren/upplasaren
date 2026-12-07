@@ -719,7 +719,10 @@ try {
     const ws = []; let total = 0;
     for (let i = Math.max(0, wordAt(c.p)); i < words.length && words[i].start < c.end; i++) {
       const t = text.slice(words[i].start, words[i].end);
-      ws.push({i, at: total}); total += t.length + 1 + (/[,;:]$/.test(t) ? 3 : 0) + (/[.!?…]$/.test(t) ? 4 : 0);
+      ws.push({i, at: total});
+      const digits = (t.match(/\d/g) || []).length;                          // siffror tar lång tid att säga
+      const abbr = /^(org\.?nr|t\.ex\.|bl\.a\.|osv\.|dvs\.?|m\.m\.|etc\.|&|dl|msk|tsk|krm|st|kg|min|kr|ca)\b/i.test(t) ? 6 : 0;
+      total += t.length + 1 + digits * 3 + abbr + (/[,;:]$/.test(t) ? 3 : 0) + (/[.!?…]$/.test(t) ? 4 : 0);
     }
     const ct = ++chunkSeq;
     audio.src = url; audio.playbackRate = Number(settings.rate);
