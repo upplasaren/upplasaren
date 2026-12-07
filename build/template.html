@@ -719,6 +719,15 @@ try {
   $('bigger').addEventListener('click', () => { settings.size = Math.min(48, settings.size + 2); applyLook(); save(); });
   $('smaller').addEventListener('click', () => { settings.size = Math.max(14, settings.size - 2); applyLook(); save(); });
   fontBtn.addEventListener('click', () => { settings.font = (settings.font + 1) % FONTS.length; applyLook(); save(); });
+  // Ctrl+A markerar bara texten (läsrutan eller textfältet), inte hela sidan
+  document.addEventListener('keydown', e => {
+    if (!((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'a')) return;
+    const a = document.activeElement;
+    if (a && (a.tagName === 'INPUT' || (a.tagName === 'TEXTAREA' && !a.hidden))) return;   // fälten sköter det själva
+    e.preventDefault();
+    if (!reader.hidden) { const r = document.createRange(); r.selectNodeContents(reader); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
+    else { input.focus(); input.select(); }
+  });
   document.addEventListener('keydown', e => {
     if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); if (!playBtn.disabled) playBtn.click(); }
     else if (e.key === 'Escape') { e.preventDefault(); stop(); }
