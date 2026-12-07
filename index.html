@@ -75,21 +75,52 @@
   details{margin:0 20px 14px;font-size:15px}
   summary{cursor:pointer;color:var(--muted);padding:4px 0}
   details ul{line-height:1.7;margin:6px 0 0;padding-left:22px}
+  #moreBtn,.mobileOnly{display:none}
+  /* ---------- mobil: textrutan får skärmen, knapparna samlas i en list längst ner ---------- */
+  @media (max-width:760px){
+    html,body{height:100dvh}
+    header{padding:10px 14px 2px;gap:8px}
+    h1{font-size:19px}
+    .badge .long,header .hbtn,details{display:none}
+    #status{flex-basis:100%;order:5;margin-left:0;font-size:13px;min-height:18px}
+    .note,.lex{margin:0 10px 8px}
+    main{padding:2px 10px calc(78px + env(safe-area-inset-bottom));min-height:40vh}
+    .sheet{padding:16px 16px;border-radius:12px}
+    .toolbar{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:10px 10px calc(10px + env(safe-area-inset-bottom));
+      background:var(--bg);border-top:1px solid #E7E2D6;box-shadow:0 -4px 16px rgba(31,41,55,.08);gap:8px;flex-wrap:nowrap}
+    body:not(.more) .toolbar>*:not(#play):not(#stop):not(#moreBtn){display:none}
+    #play{flex:1;min-width:0;padding:12px 10px;font-size:17px;white-space:nowrap}
+    #stop,#moreBtn{display:block;padding:12px 12px;font-size:16px;white-space:nowrap}
+    .rateGrp input[type=range]{flex:1}
+    #rateVal{min-width:38px;font-size:14px}
+    body.more .toolbar{flex-wrap:wrap;max-height:78dvh;overflow:auto}
+    body.more .toolbar>*:not(input){display:flex}
+    body.more .toolbar>button:not(#play):not(#stop):not(#moreBtn){flex:1 1 calc(50% - 8px);justify-content:center;padding:12px 8px}
+    body.more .toolbar>.group{flex:1 1 100%;justify-content:center}
+    body.more .toolbar select{flex:1;max-width:none}
+    body.more .toolbar .mobileOnly{display:flex}
+    body.more #play,body.more #stop,body.more #moreBtn{order:-1}
+    body.more #play{flex:1 1 40%}
+    .lexRow input{width:100%}
+    .lexItem{flex-wrap:wrap} .lexItem .w1{min-width:0}
+    .dlg{padding:18px 18px;width:calc(100% - 20px)}
+  }
   kbd{background:#F3F4F6;border:1px solid #D1D5DB;border-bottom-width:2px;border-radius:5px;padding:1px 6px;font-size:13px}
 </style>
 </head>
 <body>
 <header>
   <h1>🔊 Uppläsaren</h1>
-  <span class="badge" title="Texten bearbetas bara i den här webbläsaren. Sidan får bara hämta röstmodeller.">🔒 Lokalt: texten lämnar aldrig datorn</span>
+  <span class="badge" title="Texten bearbetas bara i den här webbläsaren. Sidan får bara hämta röstmodeller.">🔒 Lokalt<span class="long">: texten lämnar aldrig datorn</span></span>
   <span id="status">Startar…</span>
   <button id="schoolBtn" class="hbtn">🏫 För skolor</button>
   <button id="aboutBtn" class="hbtn">ℹ️ Om och källor</button>
 </header>
-<div class="toolbar">
+<div class="toolbar" id="tb">
   <button id="play" title="Ctrl+Enter" disabled>▶ Läs upp</button>
   <button id="stop" title="Esc">⏹ Stopp</button>
-  <div class="group"><label for="rate">Hastighet</label>
+  <button id="moreBtn" aria-expanded="false" aria-controls="tb">☰ Mer</button>
+  <div class="group rateGrp"><label for="rate">Hastighet</label>
     <input type="range" id="rate" min="0.6" max="1.6" step="0.05" value="1"><span id="rateVal">1.00×</span></div>
   <div class="group"><label for="voice">Röst</label><select id="voice"></select></div>
   <div class="group"><button id="smaller" title="Mindre text">A−</button><button id="bigger" title="Större text">A+</button>
@@ -100,6 +131,8 @@
   <button id="openBtn" title="Word, PDF eller textfil – eller dra filen hit">📂 Öppna fil</button>
   <button id="mp3Btn" title="Spara hela texten som ljudfil">💾 Spara som ljud</button>
   <button id="lookBtn" aria-expanded="false">🎨 Läsläge</button>
+  <button class="mobileOnly" id="schoolBtn2">🏫 För skolor</button>
+  <button class="mobileOnly" id="aboutBtn2">ℹ️ Om och källor</button>
   <input type="file" id="fileIn" accept=".docx,.odt,.pdf,.txt,.md,.rtf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text" hidden>
 </div>
 <div id="look" class="lex" hidden>
@@ -1019,6 +1052,13 @@ try {
   // ---------- skollicens och om-ruta ----------
   const schoolDlg = $('schoolDlg'), aboutDlg = $('aboutDlg');
   $('schoolBtn').addEventListener('click', () => schoolDlg.showModal());
+  $('schoolBtn2').addEventListener('click', () => schoolDlg.showModal());
+  $('aboutBtn2').addEventListener('click', () => aboutDlg.showModal());
+  // Mobil: "Mer" fäller ut alla knappar; menyn stängs när man väljer något som öppnar en panel, en fil eller en dialog
+  const moreBtn = $('moreBtn');
+  const setMore = open => { document.body.classList.toggle('more', open); moreBtn.setAttribute('aria-expanded', String(open)); moreBtn.textContent = open ? '✕ Stäng' : '☰ Mer'; };
+  moreBtn.addEventListener('click', () => setMore(!document.body.classList.contains('more')));
+  ['lexBtn', 'lookBtn', 'openBtn', 'mp3Btn', 'edit', 'clear', 'schoolBtn2', 'aboutBtn2', 'play'].forEach(id => $(id).addEventListener('click', () => setMore(false)));
   $('aboutBtn').addEventListener('click', () => aboutDlg.showModal());
   document.querySelectorAll('.dlgClose').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
   [schoolDlg, aboutDlg].forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
