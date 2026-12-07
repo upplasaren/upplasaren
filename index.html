@@ -184,20 +184,37 @@ else if (typeof define === 'function' && define['amd'])
 <script type="text/plain" id="worker-src">// Röstmotorn: körs i en egen tråd så att skärmen inte fryser medan nästa mening räknas ut.
 let ORT = null, mkPhon = null;
 let phModule = null, espeak = null, L = null, session = null, cfg = null;
-async function phonemeIdsBatch(texts, espeakVoice) {
-  return new Promise((resolve, reject) => {
-    const lines = [];
-    mkPhon({
+// En och samma uttalsmotor återanvänds (nya kopior för varje anrop tar för mycket minne), och varje bit fonemiseras för sig.
+let phInst = null, phUses = 0, phLines = null;
+async function getPh() {
+  if (!phInst || phUses >= 100) {
+    phUses = 0;
+    phInst = await mkPhon({
+      noExitRuntime: true,
       instantiateWasm: (imports, cb) => { WebAssembly.instantiate(phModule, imports).then(inst => cb(inst)); return {}; },
       getPreloadedPackage: () => espeak.buffer.slice(0),
-      print: line => { try { lines.push(JSON.parse(line).phoneme_ids); } catch (e) {} },
+      print: line => { if (phLines) phLines.push(line); },
       printErr: () => {},
-    }).then(m => {
-      try { m.callMain(['-l', espeakVoice, '--input', JSON.stringify(texts.map(text => ({text}))), '--espeak_data', '/espeak-ng-data']); }
-      catch (e) { /* exit() från programmet */ }
-      if (lines.length === texts.length) resolve(lines); else reject(new Error('Fonemisering misslyckades'));
-    }, reject);
-  });
+    });
+  }
+  return phInst;
+}
+async function phonemeIdsBatch(texts, espeakVoice) {
+  const out = [];
+  for (const text of texts) {
+    const m = await getPh(); phUses++;
+    phLines = [];
+    try { m.callMain(['-l', espeakVoice, '--input', JSON.stringify([{text}]), '--espeak_data', '/espeak-ng-data']); }
+    catch (e) { phInst = null; }                      // motorn avslutades: starta en ny nästa gång
+    const got = phLines.map(l => { try { return JSON.parse(l).phoneme_ids; } catch (e) { return null; } }).filter(Boolean);
+    phLines = null;
+    if (!got.length) {
+      if (phInst === null && !texts.__retry) { const again = await phonemeIdsBatch(Object.assign([text], {__retry: true}), espeakVoice); out.push(again[0]); continue; }
+      throw new Error('Fonemisering misslyckades');
+    }
+    out.push(got.length === 1 ? got[0] : [got[0][0], got[0][1], ...[].concat(...got.map(g => g.slice(2, g.length - 1))), got[0][got[0].length - 1]]);
+  }
+  return out;
 }
 const phonemeIds = async (text, ev) => (await phonemeIdsBatch([text], ev))[0];
 
@@ -211,14 +228,14 @@ const SUF = [['arnas','arnas'],['ernas','ərnas'],['ornas','ʊrnas'],['arna','ar
 const STRIP_OK = new Set(['or','orna','ornas','ar','arna','arnas','er','erna','ernas']);
 function dictIpa(w, L) { if (BUILTIN_IPA[w]) return BUILTIN_IPA[w]; const e = L.get(w); return e === undefined ? null : (e[0] === '=' ? e.slice(1) : e); }
 const isFix = (w, L) => !!BUILTIN_IPA[w] || (L.has(w) && L.get(w)[0] !== '=');
-function stemIpa(w, L) {
+function stemIpa(w, L, allowMono) {
   for (const [suf, sipa] of SUF) {
     if (!w.endsWith(suf)) continue;
     const base = w.slice(0, -suf.length); if (base.length < 3) continue;
     for (const [cand, strip] of [[base, false], [base + 'a', true], [base + 'e', true], [base + base.slice(-1), false]]) {
       if (strip && !STRIP_OK.has(suf)) continue;
       let ipa = dictIpa(cand, L); if (!ipa) continue;
-      if (syllables(ipa) < 2) return null;              // enstaviga: låt espeak sköta det
+      if (syllables(ipa) < 2 && !allowMono) return null;   // enstaviga: låt espeak sköta det
       if (strip) ipa = ipa.replace(/[aɛəeɪ]ː?$/, '');
       return ipa + sipa;
     }
@@ -232,10 +249,19 @@ function compoundIpa(w, L) {
     if (!h && head.endsWith('s') && head.length > 3) { hw = head.slice(0, -1); h = dictIpa(hw, L); if (h) h += 's'; }
     if (!h) continue;
     const tStem = !L.has(tail) && !BUILTIN_IPA[tail];
-    const t = dictIpa(tail, L) || stemIpa(tail, L);
+    const t = dictIpa(tail, L) || stemIpa(tail, L, true);
     if (!t) continue;
     if (!(isFix(hw, L) || isFix(tail, L) || (tStem && syllables(t) >= 2))) return null;   // espeak klarar resten
     return h + t.replace(/ˈ/g, 'ˌ');
+  }
+  return null;
+}
+function compoundHead(w, L) {          // känt förled (t.ex. recension-) + okänt efterled som espeak läser
+  for (let i = w.length - 3; i >= 4; i--) {
+    let head = w.slice(0, i), h = null;
+    if (isFix(head, L)) h = dictIpa(head, L);
+    else if (head.endsWith('s') && isFix(head.slice(0, -1), L)) h = dictIpa(head.slice(0, -1), L) + 's';
+    if (h && syllables(h) >= 2) return {head: h, tail: w.slice(i)};
   }
   return null;
 }
@@ -263,6 +289,7 @@ const BUILTIN_IPA = {
   'curry':'kˈɵry','nachos':'nˈatɕʊs','chili':'ɕˈiːlɪ','wok':'vˈɔk','champinjoner':'ɧampɪnjˈuːnər','buljong':'bɵljˈɔŋ',
   'klimat':'klɪmˈɑːt','klimatet':'klɪmˈɑːtət','klimatets':'klɪmˈɑːtəts','spontan':'spʊntˈɑːn','spontant':'spʊntˈɑːnt','spontana':'spʊntˈɑːna',
   'second hand':'sˈɛkɔnd hˈɛnd',
+  'version':'vɛɧˈuːn','versionen':'vɛɧˈuːnən','versioner':'vɛɧˈuːnər','versionerna':'vɛɧˈuːnərna',
   'google':'ɡˈuːɡəl','googles':'ɡˈuːɡəls','googla':'ɡˈuːɡla','googlar':'ɡˈuːɡlar','googlade':'ɡˈuːɡladə','googlat':'ɡˈuːɡlat','google maps':'ɡˈuːɡəl mˈɛps',
   'ai:n':'ˈɑː ˈiːn','ai:ns':'ˈɑː ˈiːns','ai:s':'ˈɑː ˈiːs','eu':'ˌeːˈʉː','eu:s':'ˌeːˈʉːs',
   'noggrann':'nˈʊɡran','noggrant':'nˈʊɡrant','noggranna':'nˈʊɡrana','noggrannhet':'nˈʊɡranhˌeːt','noggrannare':'nˈʊɡranarə',
@@ -288,8 +315,24 @@ function applyUserLex(t, userLex) {
 }
 const PHRASE_KEYS = Object.keys(BUILTIN_IPA).filter(k => /[ :-]/.test(k));
 const TOK = new RegExp('(?<![\\p{L}\\p{N}])(?:' + PHRASE_KEYS.map(escRe).join('|') + ')(?![\\p{L}\\p{N}])|\\p{L}+', 'giu');
+// Förkortningar och tecken som ska läsas ut (recept, avtal, skoltexter)
+const ABBR = [
+  [/(^|\s)&(?=\s)/g, '$1och'],
+  [/\borg\.?\s?nr\b\.?/gi, 'organisationsnummer'], [/\btel\.\s?nr\b\.?/gi, 'telefonnummer'],
+  [/\bt\.\s?ex\./gi, 'till exempel'], [/\bbl\.\s?a\./gi, 'bland annat'], [/\bo\.\s?s\.\s?v\./gi, 'och så vidare'], [/\bosv\./gi, 'och så vidare'],
+  [/\bd\.\s?v\.\s?s\./gi, 'det vill säga'], [/\bdvs\.?(?=\s|$)/gi, 'det vill säga'], [/\bm\.\s?m\./gi, 'med mera'], [/\betc\./gi, 'etcetera'],
+  [/\bca\.?(?=\s\d)/gi, 'cirka'], [/\bresp\./gi, 'respektive'], [/\bev\./gi, 'eventuellt'], [/\binkl\./gi, 'inklusive'], [/\bexkl\./gi, 'exklusive'],
+  [/\bt\.\s?o\.\s?m\./gi, 'till och med'], [/\bfr\.\s?o\.\s?m\./gi, 'från och med'], [/\bnr\.?(?=\s?\d)/gi, 'nummer'],
+];
+const UNITS = {dl: 'deciliter', cl: 'centiliter', ml: 'milliliter', l: 'liter', msk: 'matsked', tsk: 'tesked', krm: 'kryddmått', g: 'gram', kg: 'kilo',
+  hg: 'hekto', st: 'stycken', min: 'minuter', h: 'timmar', kr: 'kronor', cm: 'centimeter', mm: 'millimeter', '°c': 'grader', '°': 'grader'};
+const UNIT_RE = new RegExp('(\\d)\\s*(' + Object.keys(UNITS).sort((a, b) => b.length - a.length).join('|') + ')\\.?(?![\\p{L}])', 'giu');
+function expandAbbr(t) {
+  for (const [re, rep] of ABBR) t = t.replace(re, rep);
+  return t.replace(UNIT_RE, (m, d, u) => d + ' ' + UNITS[u.toLowerCase()]);
+}
 async function textToIds(t, userLex) {
-  t = applyUserLex(t, userLex);
+  t = expandAbbr(applyUserLex(t, userLex));
   const idMap = cfg.phoneme_id_map || {};
   const ev = (cfg.espeak && cfg.espeak.voice) || 'sv';
   const one = ch => idMap[ch] ? [].concat(idMap[ch])[0] : null;
@@ -302,10 +345,15 @@ async function textToIds(t, userLex) {
     segs.push({text: x});
   };
   while ((m = TOK.exec(t))) {
-    const ipa = resolveWord(m[0].toLowerCase(), L); if (!ipa) continue;
+    const lw = m[0].toLowerCase();
+    let ipa = resolveWord(lw, L), tail = null;
+    if (!ipa) { const ch = compoundHead(lw, L); if (ch) { ipa = ch.head; tail = m[0].slice(m[0].length - ch.tail.length); } }
+    if (!ipa) continue;
     const ids = ipaIds(ipa); if (!ids) continue;
     if (m.index > last) pushText(t.slice(last, m.index));
-    segs.push({ids}); last = m.index + m[0].length;
+    segs.push({ids});
+    if (tail) segs.push({text: tail, joined: true});   // efterledet sitter ihop med förledet, med bitryck
+    last = m.index + m[0].length;
   }
   if (last < t.length) pushText(t.slice(last));
   const need = segs.filter(s => s.text !== undefined && /[\p{L}\p{N}]/u.test(s.text));
@@ -315,7 +363,10 @@ async function textToIds(t, userLex) {
   for (const s of segs) {
     let part = [], glue = true;
     if (s.ids) part = s.ids;
-    else if (s.esp) part = s.esp.slice(2, s.esp.length - 1);
+    else if (s.esp) {
+      part = s.esp.slice(2, s.esp.length - 1);
+      if (s.joined) { glue = false; const P = one('ˈ'), S = one('ˌ'); part = part.map((x, k) => (k % 2 === 0 && x === P) ? S : x); }
+    }
     else { for (const ch of s.text.trim()) { const id = one(ch); if (id != null) part.push(id, 0); } glue = false; }
     const sp = space[0];
     while (part.length >= 2 && part[0] === sp) part = part.slice(2);                          // inga dubbla mellanslag
