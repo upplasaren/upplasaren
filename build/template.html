@@ -39,7 +39,8 @@
   main{flex:1;min-height:0;padding:4px 20px 12px;display:flex}
   .sheet{flex:1;overflow:auto;background:var(--panel);border:1px solid #E7E2D6;border-radius:14px;padding:24px 28px}
   textarea.sheet{resize:none;width:100%}
-  textarea.sheet,#reader{font-family:var(--font);font-size:var(--fs);line-height:1.8;letter-spacing:.02em;word-spacing:.08em}
+  textarea.sheet,#reader{font-family:var(--font);font-size:var(--fs);line-height:var(--lh,1.8);letter-spacing:var(--ls,.02em);word-spacing:var(--wsp,.08em)}
+  textarea.sheet.narrow,#reader.narrow{padding-left:max(28px,calc((100% - 58ch)/2));padding-right:max(28px,calc((100% - 58ch)/2))}
   #reader{white-space:pre-wrap;overflow-wrap:anywhere}
   #reader .w{border-radius:4px;cursor:pointer}
   #reader .w:hover{background:var(--hover,#F1F5F9)}
@@ -66,6 +67,8 @@
   #reader .w.cur{color:#1F2937}
   .themeBtn{width:46px;height:36px;border-radius:10px;border:2px solid #D6D3CB;padding:0;font-size:13px}
   .themeBtn[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px #BFD3FE}
+  #spacing{display:inline-flex;gap:8px;flex-wrap:wrap}
+  .spaceBtn[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px #BFD3FE;font-weight:600}
   #ruler{position:absolute;left:0;right:0;height:0;pointer-events:none;box-shadow:0 0 0 100000px rgba(15,23,42,.38);border-radius:6px;transition:top .15s}
   main.drop .sheet{outline:3px dashed var(--accent);outline-offset:-8px}
   [hidden]{display:none!important}
@@ -106,6 +109,12 @@
     <button id="rulerBtn" aria-pressed="false">📏 Läslinjal: av</button>
     <span class="muted">Linjalen följer raden som läses, eller musen när inget läses.</span>
   </div>
+  <div class="lexRow">
+    <b>Mellanrum</b>
+    <span id="spacing"></span>
+    <button id="narrowBtn" aria-pressed="false">↔ Kortare rader: av</button>
+  </div>
+  <div class="lexRow"><span class="muted">Mer luft mellan bokstäver, ord och rader gör texten lättare att läsa för många med dyslexi. Kortare rader gör det lättare att hitta nästa rad.</span></div>
 </div>
 <div id="lex" class="lex" hidden>
   <div class="lexHead">
@@ -357,16 +366,42 @@ const ABBR = [
   [/\bkl\.?\s?(\d{1,2})[.:](\d\d)(?!\d)/gi, 'klockan $1 $2'], [/\bkl\.?(?=\s?\d)/gi, 'klockan'],             // kl. 8.15 ska inte läsas "åtta punkt femton"
   [/\bs\.(?=\s?\d)/gi, 'sidan'], [/\bsid\.(?=\s?\d)/gi, 'sidan'], [/\bkap\.(?=\s?\d)/gi, 'kapitel'], [/\bv\.(?=\s?\d)/gi, 'vecka '],
 ];
-const UNITS = {dl: 'deciliter', cl: 'centiliter', ml: 'milliliter', l: 'liter', msk: 'matsked', tsk: 'tesked', krm: 'kryddmått', g: 'gram', kg: 'kilo',
-  hg: 'hekto', st: 'stycken', min: 'minuter', h: 'timmar', kr: 'kronor', cm: 'centimeter', mm: 'millimeter', '°c': 'grader', '°': 'grader'};
-const UNIT_RE = new RegExp('(\\d)\\s*(' + Object.keys(UNITS).sort((a, b) => b.length - a.length).join('|') + ')\\.?(?![\\p{L}])', 'giu');
+// [singular, plural]: "1 msk" = en matsked, "2 msk" = två matskedar
+const UNITS = {dl: ['deciliter', 'deciliter'], cl: ['centiliter', 'centiliter'], ml: ['milliliter', 'milliliter'], l: ['liter', 'liter'],
+  msk: ['matsked', 'matskedar'], tsk: ['tesked', 'teskedar'], krm: ['kryddmått', 'kryddmått'], g: ['gram', 'gram'], kg: ['kilo', 'kilo'],
+  hg: ['hekto', 'hekto'], st: ['styck', 'stycken'], min: ['minut', 'minuter'], h: ['timme', 'timmar'], tim: ['timme', 'timmar'],
+  kr: ['krona', 'kronor'], cm: ['centimeter', 'centimeter'], mm: ['millimeter', 'millimeter'], km: ['kilometer', 'kilometer'],
+  '°c': ['grad', 'grader'], '°': ['grad', 'grader']};
+const UNIT_RE = new RegExp('(?<![\\d.,])(\\d+(?:[.,]\\d+)?[½¼¾⅓⅔]?|[½¼¾⅓⅔])\\s*(' + Object.keys(UNITS).sort((a, b) => b.length - a.length).join('|') + ')(\\.)?(?![\\p{L}²³/])', 'giu');
+const unitWord = (n, u) => UNITS[u.toLowerCase()][n === '1' || /[½¼¾⅓⅔]/.test(n) ? 0 : 1];
+// "per" mellan enheter: kr/kg, km/h, 3 l/min
+const PER_UNITS = {kg: 'kilo', g: 'gram', hg: 'hekto', l: 'liter', dl: 'deciliter', st: 'styck', h: 'timme', tim: 'timme', min: 'minut',
+  m: 'meter', km: 'kilometer', 'mån': 'månad', 'månad': 'månad', 'år': 'år', dag: 'dag', 'v': 'vecka', vecka: 'vecka', pers: 'person', person: 'person', elev: 'elev'};
+const PER_RE = new RegExp('(?<=[\\p{L}\\d])\\s?\\/\\s?(' + Object.keys(PER_UNITS).sort((a, b) => b.length - a.length).join('|') + ')(?![\\p{L}])', 'giu');
+const ORDINALS = ['', 'första', 'andra', 'tredje', 'fjärde', 'femte', 'sjätte', 'sjunde', 'åttonde', 'nionde', 'tionde', 'elfte', 'tolfte', 'trettonde',
+  'fjortonde', 'femtonde', 'sextonde', 'sjuttonde', 'artonde', 'nittonde', 'tjugonde'];
+const ordinal = n => n <= 20 ? ORDINALS[n] : n < 30 ? 'tjugo' + ORDINALS[n - 20] : n === 30 ? 'trettionde' : n === 31 ? 'trettioförsta' : null;
+const FRACTIONS = {'1/2': '½', '1/3': '⅓', '2/3': '⅔', '1/4': '¼', '3/4': '¾'};
+// Ordning spelar roll: webbadresser, bråk, datum, intervall och "per" före enheterna
+const NORM = [
+  [/https?:\/\/(?:www\.)?([\p{L}\d.-]+?)(?:\/\S*?)?(?=[.,;:!?)]*(?:\s|$))/giu, '$1'], [/(?<![\p{L}\p{N}.])www\./giu, ''],   // https://www.exempel.se/sida läses "exempel punkt se"
+  [/(?<![\d\/.,])([1-3])\/([234])(?![\d\/])/g, (m, a, b) => FRACTIONS[a + '/' + b] || m],   // 1/2 dl blir ½ dl och läses sedan "en halv deciliter"
+  [/(?<![\d\/.,])([1-9]|[12]\d|3[01])\/([1-9]|1[0-2])(?![\d\/])/g, '$1 i $2'],               // 12/12 = tolv i tolv (datum)
+  [/(?<![\d,.])(\d{1,2}):([ae])(?![\p{L}])/giu, (m, n) => ordinal(+n) || m],                    // 20:e = tjugonde
+  [/(?<![\d.,:\/-])([1-9]\d{0,2}(?:[.,]\d+)?|0[.,]\d+)\s?[-–]\s?([1-9]\d{0,2}(?:[.,]\d+)?)(?![\d,:\/-]|\.\d|\s\d)/g, '$1 till $2'],   // 3-4 dl = tre till fyra
+  [/km\/h(?![\p{L}])/giu, ' kilometer i timmen'],
+  [PER_RE, (m, u) => ' per ' + PER_UNITS[u.toLowerCase()]],
+  [/(?<![\p{L}])och\/eller(?![\p{L}])/giu, 'och eller'], [/(?<=\p{L}{2})\/(?=\p{L}{2})/gu, ' eller '],                                                  // och/eller, han/hon
+];
 // \b räknar inte å/ä/ö som bokstäver, så gränserna görs om till Unicode-medvetna
 const ABBR_U = ABBR.map(([re, rep]) => { let first = true;
   const src = re.source.replace(/\\b/g, () => { const r = first ? '(?<![\\p{L}\\p{N}])' : '(?![\\p{L}\\p{N}])'; first = false; return r; });
   return [new RegExp(src, re.flags.includes('u') ? re.flags : re.flags + 'u'), rep]; });
 function expandAbbr(t) {
   for (const [re, rep] of ABBR_U) t = t.replace(re, rep);
-  return t.replace(UNIT_RE, (m, d, u) => d + ' ' + UNITS[u.toLowerCase()]);
+  for (const [re, rep] of NORM) t = t.replace(re, rep);
+  // punkten efter en enhet tas bort mitt i en mening (2 msk. socker) men ligger kvar när meningen slutar (2 msk. Sedan)
+  return t.replace(UNIT_RE, (m, d, u, dot, off, str) => d + ' ' + unitWord(d, u) + (dot && !/^\s*[a-zåäö\d,]/.test(str.slice(off + m.length)) ? '.' : ''));
 }
 // espeak kraschar (minnesfel) på tecken som får den att leta i ordlistor som inte följer med, t.ex. = ( ) [ ] # ½ “ ” och andra alfabet.
 // Därför: vanliga tecken läses som svenska ord, och allt annat som inte finns i SAFE (uppmätt mot samma espeak) blir mellanslag.
@@ -379,9 +414,11 @@ const SYM_NUM = [
   [/(\d)\s*[µ\u03bc](g|m|l)(?![\p{L}])/gu, (m, d, u) => d + ' mikro' + ({g: 'gram', m: 'meter', l: 'liter'})[u]], [/[µ\u03bc](g|m|l)(?![\p{L}])/gu, (m, u) => 'mikro' + ({g: 'gram', m: 'meter', l: 'liter'})[u]], [/[µ\u03bc]/g, ' my '],
   [/(\d)\s*[×x*]\s*(?=\d)/g, '$1 gånger '], [/×/g, ' gånger '], [/(\d)\s*[÷]\s*(?=\d)/g, '$1 delat med '], [/÷/g, ' delat med '],
   [/≈/g, ' ungefär '], [/≠/g, ' inte lika med '], [/≤/g, ' mindre än eller lika med '], [/≥/g, ' större än eller lika med '], [/±/g, ' plus minus '],
+  [/(?<=[\p{L}\d])\s*=\s*(?=[\p{L}\d])/gu, ' är lika med '], [/(?<=[\p{L}\d])\s*<\s*(?=[\p{L}\d])/gu, ' mindre än '], [/(?<=[\p{L}\d])\s*>\s*(?=[\p{L}\d])/gu, ' större än '],
   [/(^|\s)=(?=\s|\d|$)|(?<=\d)=/gm, '$1 är lika med '], [/(\d)\s*<\s*(?=\d)/g, '$1 mindre än '], [/(\d)\s*>\s*(?=\d)/g, '$1 större än '],
   [/~\s*(?=\d)/g, 'cirka '], [/#\s*(?=\d)/g, 'nummer '], [/§\s*(?=\d)/g, 'paragraf '], [/§/g, ' paragraf '],
   [/(\d)\s*‰/g, '$1 promille'], [/‰/g, ' promille '], [/(\d)\s*°(?!\s*[CF])/g, '$1 grader'], [/°/g, ' grader '],
+  [/[α-ωΑ-Ω]/g, c => ' ' + ({α: 'alfa', β: 'beta', γ: 'gamma', δ: 'delta', ε: 'epsilon', ζ: 'zeta', η: 'eta', θ: 'theta', ι: 'jota', κ: 'kappa', λ: 'lambda', ν: 'ny', ξ: 'xi', ο: 'omikron', π: 'pi', ρ: 'rå', σ: 'sigma', ς: 'sigma', τ: 'tau', υ: 'ypsilon', φ: 'fi', χ: 'chi', ψ: 'psi', ω: 'omega'})[c.toLowerCase()] + ' '],
   [/£\s*(\d[\d\s,.]*)/g, '$1 pund'], [/£/g, ' pund '], [/\u2116\s*/g, 'nummer '], [/(?<![\p{L}])à(?![\p{L}])/gu, 'a'],   // "2 st à 5 kr" (annars läses à som "grav a")
   [/[\u00ad\u200b\u200c\u200d\u2060\ufeff]/g, ''], [/[\u2010\u2011\u2012\u2212]/g, '-'], [/[\u00a0\u2000-\u200a\u202f\u205f\u3000]/g, ' '],
 ];
@@ -549,6 +586,7 @@ try {
   settings.font = Number.isInteger(settings.font) && settings.font >= 0 && settings.font < FONTS.length ? settings.font : 0;
   settings.voice = typeof settings.voice === 'string' ? settings.voice : '';
   settings.theme = typeof settings.theme === 'string' ? settings.theme : ''; settings.ruler = settings.ruler === true;
+  settings.spacing = [0, 1, 2].includes(settings.spacing) ? settings.spacing : 0; settings.narrow = settings.narrow === true;
   settings.catalog = voiceList(settings.catalog); settings.selfCatalog = voiceList(settings.selfCatalog);
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch (e) {} };
   const audio = new Audio(); audio.preservesPitch = true;
@@ -1239,21 +1277,21 @@ try {
 
   // ---------- läsläge: färger och läslinjal ----------
   const THEMES = [
-    {id: 'white', name: 'Vit', sheet: '#FFFFFF', ink: '#1F2937'},
-    {id: 'cream', name: 'Kräm', sheet: '#FDF6E3', ink: '#1F2937'},
-    {id: 'blue', name: 'Blå', sheet: '#E6F0FA', ink: '#1F2937'},
-    {id: 'yellow', name: 'Gul', sheet: '#FFF8C6', ink: '#1F2937'},
-    {id: 'green', name: 'Grön', sheet: '#E5F4E3', ink: '#1F2937'},
-    {id: 'pink', name: 'Rosa', sheet: '#FBE6EE', ink: '#1F2937'},
-    {id: 'grey', name: 'Grå', sheet: '#E9ECEF', ink: '#1F2937'},
-    {id: 'dark', name: 'Mörk', sheet: '#1E2430', ink: '#ECEFF4'},
+    {id: 'white', name: 'Vit', sheet: '#FFFFFF', ink: '#1F2937', sent: '#CFDFFF'},
+    {id: 'cream', name: 'Kräm', sheet: '#FDF6E3', ink: '#1F2937', sent: '#D2DEF5'},
+    {id: 'blue', name: 'Blå', sheet: '#E6F0FA', ink: '#1F2937', sent: '#B9CEEB'},
+    {id: 'yellow', name: 'Gul', sheet: '#FFF8C6', ink: '#1F2937', sent: '#CFDCF2'},
+    {id: 'green', name: 'Grön', sheet: '#E5F4E3', ink: '#1F2937', sent: '#C2D5EC'},
+    {id: 'pink', name: 'Rosa', sheet: '#FBE6EE', ink: '#1F2937', sent: '#CBD5F0'},
+    {id: 'grey', name: 'Grå', sheet: '#E9ECEF', ink: '#1F2937', sent: '#C3D1E6'},
+    {id: 'dark', name: 'Mörk', sheet: '#1E2430', ink: '#ECEFF4', sent: '#33415C'},
   ];
   const themesEl = $('themes');
   function applyTheme() {
     const th = THEMES.find(x => x.id === settings.theme) || THEMES[0];
     document.documentElement.style.setProperty('--sheet', th.sheet);
     document.documentElement.style.setProperty('--sheetInk', th.ink);
-    document.documentElement.style.setProperty('--sent', th.id === 'dark' ? '#33415C' : '#C7D9FF');
+    document.documentElement.style.setProperty('--sent', th.sent);
     document.documentElement.style.setProperty('--hover', th.id === 'dark' ? '#2C3546' : '#F1F5F9');
     themesEl.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === th.id)));
   }
@@ -1272,7 +1310,7 @@ try {
     if (!ruler.isConnected) reader.appendChild(ruler);              // läsrutan töms när ny text läggs in
     ruler.hidden = false; ruler.style.top = (lineTopInContent - 4) + 'px'; ruler.style.height = (lineH + 8) + 'px';
   }
-  const lineH = () => parseFloat(getComputedStyle(reader).fontSize) * 1.8;
+  const lineH = () => parseFloat(getComputedStyle(reader).lineHeight) || parseFloat(getComputedStyle(reader).fontSize) * 1.8;
   window.__rulerFollow = span => { if (!settings.ruler) return; const r = span.getBoundingClientRect(), c = reader.getBoundingClientRect(); placeRuler(r.top - c.top + reader.scrollTop - (lineH() - r.height) / 2, lineH()); };
   reader.addEventListener('mousemove', e => {
     if (!settings.ruler || state === 'playing') return;
@@ -1286,6 +1324,29 @@ try {
   }
   $('rulerBtn').addEventListener('click', () => { settings.ruler = !settings.ruler; save(); applyRuler(); if (curSpan) window.__rulerFollow(curSpan); });
   applyRuler();
+  // Mellanrum (dyslexivänligt): bokstäver, ord och rader. "Extra luftigt" följer ungefär Brittiska dyslexiförbundets råd.
+  const SPACINGS = [
+    {name: 'Normalt', ls: '.02em', ws: '.08em', lh: '1.8'},
+    {name: 'Luftigt', ls: '.06em', ws: '.22em', lh: '2.1'},
+    {name: 'Extra luftigt', ls: '.12em', ws: '.42em', lh: '2.5'},
+  ];
+  const spacingEl = $('spacing');
+  function applySpacing() {
+    const sp = SPACINGS[settings.spacing] || SPACINGS[0], st = document.documentElement.style;
+    st.setProperty('--ls', sp.ls); st.setProperty('--wsp', sp.ws); st.setProperty('--lh', sp.lh);
+    spacingEl.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === settings.spacing)));
+    reader.classList.toggle('narrow', settings.narrow); input.classList.toggle('narrow', settings.narrow);
+    $('narrowBtn').textContent = '↔ Kortare rader: ' + (settings.narrow ? 'på' : 'av');
+    $('narrowBtn').setAttribute('aria-pressed', String(settings.narrow));
+    if (curSpan && window.__rulerFollow) window.__rulerFollow(curSpan);
+  }
+  SPACINGS.forEach((sp, i) => {
+    const b = document.createElement('button'); b.className = 'spaceBtn'; b.textContent = sp.name;
+    b.addEventListener('click', () => { settings.spacing = i; save(); applySpacing(); });
+    spacingEl.appendChild(b);
+  });
+  $('narrowBtn').addEventListener('click', () => { settings.narrow = !settings.narrow; save(); applySpacing(); });
+  applySpacing();
 
   // ---------- exportera/importera uttalslista ----------
   $('lexExport').addEventListener('click', () => {
