@@ -244,6 +244,7 @@ const BUILTIN_IPA = {
   'curry':'kˈɵry','nachos':'nˈatɕʊs','chili':'ɕˈiːlɪ','wok':'vˈɔk','champinjoner':'ɧampɪnjˈuːnər','buljong':'bɵljˈɔŋ',
   'klimat':'klɪmˈɑːt','klimatet':'klɪmˈɑːtət','klimatets':'klɪmˈɑːtəts','spontan':'spʊntˈɑːn','spontant':'spʊntˈɑːnt','spontana':'spʊntˈɑːna',
   'second hand':'sˈɛkɔnd hˈɛnd',
+  'ai:n':'ˈɑː ˈiːn','ai:ns':'ˈɑː ˈiːns','ai:s':'ˈɑː ˈiːs','eu':'ˌeːˈʉː','eu:s':'ˌeːˈʉːs',
   'noggrann':'nˈʊɡran','noggrant':'nˈʊɡrant','noggranna':'nˈʊɡrana','noggrannhet':'nˈʊɡranhˌeːt','noggrannare':'nˈʊɡranarə',
   'förkläde':'fˈœːrklˌɛːdə','förklädet':'fˈœːrklˌɛːdət','förkläden':'fˈœːrklˌɛːdən','förklädena':'fˈœːrklˌɛːdəna',
   'dolt':'dˈʊlt',
@@ -265,7 +266,7 @@ function applyUserLex(t, userLex) {
   const map = new Map(list.map(e => [e.word.toLowerCase(), e.say]));
   return t.replace(wordRe(list.map(e => e.word)), m => map.get(m.toLowerCase()) || m);
 }
-const PHRASE_KEYS = Object.keys(BUILTIN_IPA).filter(k => /[ -]/.test(k));
+const PHRASE_KEYS = Object.keys(BUILTIN_IPA).filter(k => /[ :-]/.test(k));
 const TOK = new RegExp('(?<![\\p{L}\\p{N}])(?:' + PHRASE_KEYS.map(escRe).join('|') + ')(?![\\p{L}\\p{N}])|\\p{L}+', 'giu');
 async function textToIds(t, userLex) {
   t = applyUserLex(t, userLex);
