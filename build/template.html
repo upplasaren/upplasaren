@@ -997,7 +997,7 @@ try {
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
       a.download = 'Uppläsning ' + new Date().toISOString().slice(0, 10) + '.mp3';
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-      expText.textContent = 'Klar! Ljudfilen (' + (blob.size / 1e6).toFixed(1) + ' MB) har sparats i Hämtade filer.';
+      expText.textContent = 'Klar! Ljudfilen (' + (blob.size < 1e6 ? Math.max(1, Math.round(blob.size / 1e3)) + ' kB' : (blob.size / 1e6).toFixed(1) + ' MB') + ') har sparats i Hämtade filer.';
       $('expCancel').hidden = true; track('mp3_saved');
       setTimeout(() => { exp.hidden = true; $('expCancel').hidden = false; }, 6000);
     } catch (e) {
