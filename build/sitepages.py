@@ -99,7 +99,7 @@ TTT_FAQ = [
     ('Fungerar det utan internet?', 'Ja, när rösten är hämtad och sidan är öppen. Första gången hämtas rösten (cirka 60 MB). Sedan kan du stänga av internet och fortsätta läsa upp. För att öppna sidan igen behöver du internet.'),
     ('Kan jag få en PDF eller ett Word-dokument uppläst?', 'Ja. Uppläsaren öppnar Word (.docx), PDF, OpenDocument (.odt), RTF och vanliga textfiler. En inskannad PDF som bara är en bild går inte att läsa upp.'),
     ('Kan jag spara uppläsningen som ljudfil?', 'Ja. Knappen Spara som ljud gör en MP3-fil av hela texten. Den kan du lyssna på i telefonen.'),
-    ('Vilka röster finns?', 'Det finns tre svenska röster: NST, Alma och Lisa. Du väljer röst och hastighet i verktygsfältet. Rösterna är AI-röster från det fria projektet Piper.'),
+    ('Vilka röster finns?', 'Det finns två svenska röster: NST och Alma. Du väljer röst och hastighet i verktygsfältet. Rösterna är AI-röster från det fria projektet Piper.'),
     ('Klarar rösten förkortningar och engelska ord?', 'Ja, de vanliga. Uppläsaren läser ut förkortningar, mått och klockslag som ord. Några exempel: 2 dl, 1 msk, t.ex., kl. 8.15. Engelska ord som mail, Teams och YouTube uttalas som de brukar sägas på svenska.'),
     ('Vad är talsyntes?', 'Talsyntes är teknik som gör om skriven text till tal. Det kallas också text till tal, eller text to speech (TTS) på engelska.'),
 ]

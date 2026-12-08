@@ -50,7 +50,6 @@ const okStr = (s, n) => typeof s === 'string' && s.length <= n;
 const PINNED = {
   'sv_SE-nst-medium': {size: 63104526, sha256: 'df011f56825a59dd1efc080c38a65a1ef70407e60f63050e9246f43a3d7e471e', cfgSha256: 'd45dd74cbb4eca58694bf04a97e243044092476f28a55ae26424f0653086980a'},
   'sv_SE-alma-medium': {size: 63434611, sha256: 'f75455eb6afeb1db9e2905d5bd7e4115afcd3710e0d399b6a40981766d32fedc', cfgSha256: '6924380892f769afa92fc6b28ff91d558690d7fb4e3ef8cbf821cefadc8f38fe'},
-  'sv_SE-lisa-medium': {size: 63511038, sha256: '94cae912b31d6e9140d3f5160f1815951588600c7a9e43d539ba1e81a110d131', cfgSha256: '51e48b65d7427aee9e8e736b370ff4fe6e3e45e47a56e5d8819647b7076ffb0a'},
 };
 const sha256hex = async u => [...new Uint8Array(await crypto.subtle.digest('SHA-256', u))].map(b => b.toString(16).padStart(2, '0')).join('');
 function voiceList(l) {

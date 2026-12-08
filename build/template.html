@@ -14,7 +14,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 %%APP_HEAD%%
 <style>
-  :root{--bg:#FBF6E9;--panel:#fff;--ink:#1F2937;--muted:#6B7280;--accent:#2563EB;--word:#FFD166;--sent:#E3EEFF;
+  :root{--bg:#FBF6E9;--panel:#fff;--ink:#1F2937;--muted:#4B5563;--accent:#2563EB;--word:#FFD166;--sent:#E3EEFF;
         --fs:22px;--font:Verdana,Tahoma,sans-serif}
   *{box-sizing:border-box;scrollbar-width:none} *::-webkit-scrollbar{display:none}
   html,body{height:100%;margin:0}
@@ -133,7 +133,7 @@
 <header>
   <h1>🔊 Uppläsaren</h1>
   <span class="badge" title="Texten bearbetas bara i den här webbläsaren. Sidan får bara hämta röstmodeller.">🔒 Lokalt<span class="long">: texten lämnar aldrig datorn</span></span>
-  <span id="status">Startar…</span>
+  <span id="status" role="status" aria-live="polite">Startar…</span>
   <button id="schoolBtn" class="hbtn">🏫 För skolor</button>
   <button id="aboutBtn" class="hbtn">ℹ️ Om och källor</button>
 </header>
@@ -196,11 +196,11 @@
   <div class="bar" id="expBar"><div></div></div>
 </div>
 <div id="dl" class="note info" hidden>
-  <span id="dlText"></span>
+  <span id="dlText" role="status" aria-live="polite"></span>
   <button id="dlBtn">⬇ Ladda ner rösten</button>
   <div class="bar" id="dlBar" hidden><div></div></div>
 </div>
-<div id="warn" class="note warn" hidden></div>
+<div id="warn" class="note warn" role="alert" hidden></div>
 <dialog id="schoolDlg" class="dlg">
   <h2>Uppläsaren för hela skolan</h2>
   <p>Vill ni använda Uppläsaren på hela skolan? Vi tar fram en skollicens med:</p>
@@ -222,7 +222,7 @@
   <p id="statsInfo">Vi räknar anonymt hur många som öppnar sidan och startar en uppläsning. Ingen text, inga kakor och inget som visar vem du är skickas.</p>
   <h3>Byggd med fri programvara</h3>
   <ul>
-    <li><b>Piper</b> (röstmotor, MIT) och svenska röster från Piper-projektet: NST (CC0), Alma (CC BY 4.0) och Lisa (MIT)</li>
+    <li><b>Piper</b> (röstmotor, MIT) och två svenska röster från Piper-projektet: <b>NST</b>, tränad av KBLab vid Kungliga biblioteket på NST-databasen från Språkbanken (CC0), och <b>Alma</b> av yeagersthlm, tränad på samma databas (CC BY 4.0)</li>
     <li><b>espeak-ng</b> och <b>piper-phonemize</b> (uttal, GPL-3.0)</li>
     <li><b>ONNX Runtime Web</b> (Microsoft, MIT)</li>
     <li><b>PDF.js</b> 4.10 (Mozilla, Apache 2.0) för att öppna PDF-filer, och <b>lamejs</b> (LGPL-3.0) för MP3-filer</li>
@@ -706,7 +706,7 @@ try {
   const dbPut = (k, v) => dbOp('readwrite', s => s.put(v, k));
   const dbKeys = () => dbOp('readonly', s => s.getAllKeys());
 
-  const LABELS = {nst: 'NST', lisa: 'Lisa', alma: 'Alma'};
+  const LABELS = {nst: 'NST', alma: 'Alma'};
   const FALLBACK = [{key: 'sv_SE-nst-medium', name: 'nst', quality: 'medium',
     onnx: 'sv/sv_SE/nst/medium/sv_SE-nst-medium.onnx', size: 63201294}];
   let catalog = settings.catalog || FALLBACK;
@@ -729,7 +729,7 @@ try {
         .map(([k, v]) => {
           const onnx = Object.keys(v.files).find(p => p.endsWith('.onnx'));
           return {key: k, name: v.name, quality: v.quality, onnx, size: (v.files[onnx] || {}).size_bytes || 0};
-        }).filter(v => v.onnx);
+        }).filter(v => v.onnx && v.name !== 'lisa');   // Lisa: okänd träningsdata, används inte
       if (sv.length) { catalog = sv; settings.catalog = sv; save(); }
     } catch (e) { /* offline: använd sparad lista */ }
   }

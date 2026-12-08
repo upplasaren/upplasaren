@@ -2,7 +2,7 @@
 Användning: python3 build/fetch_voices.py dist/voices"""
 import json, sys, pathlib, urllib.request, hashlib
 HF = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/'
-VOICES = ['sv_SE-nst-medium', 'sv_SE-alma-medium', 'sv_SE-lisa-medium']   # NST först = standardröst
+VOICES = ['sv_SE-nst-medium', 'sv_SE-alma-medium']   # NST först = standardröst. Lisa är borttagen: modellkortet anger inte vilken data den tränades på
 PART = 20 * 1024 * 1024
 out = pathlib.Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
 get = lambda url: urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'upplasaren-build'}), timeout=300).read()
