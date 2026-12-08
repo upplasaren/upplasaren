@@ -57,10 +57,10 @@ REDIRECT = "<script>(function(){var h=location.hostname;if(h==='www.upplasaren.s
 def page(path, title, desc, h1, body, faq=None, btns=()):
     url = SITE + path
     web = {'@type': 'WebPage', '@id': url + '#page', 'url': url, 'name': title, 'description': desc, 'inLanguage': 'sv',
-           'isPartOf': {'@type': 'WebSite', 'url': SITE + '/', 'name': 'Uppläsaren'}, 'about': {'@id': SITE + '/#app'}, 'dateModified': TODAY}
+           'isPartOf': {'@type': 'WebSite', '@id': SITE + '/#site', 'url': SITE + '/', 'name': 'Uppläsaren'}, 'about': {'@id': SITE + '/#app'}, 'dateModified': TODAY}
     graph = [ORG, APP, web]
     if faq:
-        graph.append({'@type': 'FAQPage', 'mainEntity': [{'@type': 'Question', 'name': q, 'acceptedAnswer': {'@type': 'Answer', 'text': a}} for q, a in faq]})
+        graph.append({'@type': 'FAQPage', '@id': url + '#faq', 'isPartOf': {'@id': url + '#page'}, 'mainEntity': [{'@type': 'Question', 'name': q, 'acceptedAnswer': {'@type': 'Answer', 'text': a}} for q, a in faq]})
     b = ''.join(f'<a class="btn{" primary" if i == 0 else ""}" href="{h}">{html.escape(t)}</a>' for i, (t, h) in enumerate(btns))
     return f"""<!doctype html>
 <html lang="sv">
@@ -75,7 +75,7 @@ def page(path, title, desc, h1, body, faq=None, btns=()):
 <meta property="og:title" content="{html.escape(title)}">
 <meta property="og:description" content="{html.escape(desc)}">
 <meta property="og:url" content="{url}">
-<meta property="og:type" content="article">
+<meta property="og:type" content="website">
 <meta property="og:locale" content="sv_SE">
 <script type="application/ld+json">{jsonld(graph)}</script>
 <style>{CSS}</style>
@@ -101,7 +101,6 @@ TTT_FAQ = [
     ('Kan jag spara uppläsningen som ljudfil?', 'Ja. Knappen Spara som ljud gör en MP3-fil av hela texten. Den kan du lyssna på i telefonen.'),
     ('Vilka röster finns?', 'Det finns två svenska röster: NST och Alma. Du väljer röst och hastighet i verktygsfältet. Rösterna är AI-röster från det fria projektet Piper.'),
     ('Klarar rösten förkortningar och engelska ord?', 'Ja, de vanliga. Uppläsaren läser ut förkortningar, mått och klockslag som ord. Några exempel: 2 dl, 1 msk, t.ex., kl. 8.15. Engelska ord som mail, Teams och YouTube uttalas som de brukar sägas på svenska.'),
-    ('Vad är talsyntes?', 'Talsyntes är teknik som gör om skriven text till tal. Det kallas också text till tal, eller text to speech (TTS) på engelska.'),
 ]
 DYS_FAQ = [
     ('Vilket hjälpmedel kan läsa upp text vid dyslexi?', 'Uppläsaren är en talsyntes som läser upp svensk text med naturlig röst och markerar ordet som läses. Den är gratis, kräver inget konto och körs direkt i webbläsaren.'),
@@ -109,6 +108,35 @@ DYS_FAQ = [
     ('Kan texten göras lättare att läsa?', 'Ja. I läsläget väljer du luftigare text, kortare rader, läslinjal och bakgrundsfärg. Typsnitt och textstorlek byter du i verktygsfältet.'),
     ('Kan jag rätta uttalet av namn?', 'Ja. I den egna uttalslistan skriver du ordet och hur det ska låta, till exempel Nguyen som Ngujen.'),
     ('Fungerar Uppläsaren vid andra läs- och skrivsvårigheter?', 'Ja. Uppläsaren passar alla som har lättare att lyssna än att läsa. Du behöver varken diagnos eller konto.'),
+]
+
+TAL_FAQ = [
+    ('Vad är skillnaden mellan talsyntes och text till tal?', 'Det finns ingen skillnad. Text till tal är ett annat ord för talsyntes, och på engelska heter det text to speech (TTS).'),
+    ('Är talsyntes samma sak som en talbok?', 'Nej. En talbok är inläst av en människa i förväg. Talsyntes läser upp vilken text som helst direkt, med en datorröst.'),
+    ('Kan talsyntes uttala ord fel?', 'Ja, särskilt namn, ortnamn och ovanliga ord. I Uppläsaren kan du rätta uttalet i en egen uttalslista.'),
+    ('Finns det gratis talsyntes på svenska?', 'Ja. Uppläsaren är gratis och kräver inget konto. Många datorer, surfplattor och telefoner har också inbyggd uppläsning.'),
+    ('Fungerar talsyntes utan internet?', 'I Uppläsaren, ja. Rösten hämtas en gång (cirka 60 MB). Sedan fungerar uppläsningen utan internet så länge sidan är öppen. För att öppna sidan igen behöver du internet.'),
+]
+EA_FAQ = [
+    ('Vad är extra anpassningar?', 'Extra anpassningar är stöd som skolan ger inom den vanliga undervisningen när en elev riskerar att inte nå de kunskaper som minst krävs. Det står i skollagen, 3 kapitlet 5 paragrafen.'),
+    ('Behövs en diagnos för extra anpassningar?', 'Nej. Enligt Skolverket är det elevens behov som avgör, inte en diagnos. Det behövs inte heller något formellt beslut.'),
+    ('Är talsyntes en extra anpassning?', 'Det kan vara det. Skolverkets lärportal nämner digital teknik med anpassade programvaror bland exemplen på extra anpassningar. Talsyntes är ett exempel på sådan programvara.'),
+    ('Vad är kompensatoriska hjälpmedel?', 'Kompensatoriska hjälpmedel är verktyg som tar över en del av det som är svårt, så att eleven kan lägga kraften på innehållet. Talsyntes och rättstavning är två exempel.'),
+    ('Kostar Uppläsaren något för skolan?', f'Nej, webbversionen är gratis och kräver inget konto. Priset gäller den {PRICE_DATE}. Vi tar också fram en skollicens.'),
+]
+AI_FAQ = [
+    ('Kan jag göra en ljudfil av en text gratis?', 'Ja. Klistra in texten i Uppläsaren och tryck på Spara som ljud. Du får en MP3-fil med hela texten.'),
+    ('Laddas texten upp någonstans?', 'Nej. Rösten körs i din webbläsare, både när texten läses upp och när ljudfilen görs. Texten lämnar aldrig datorn.'),
+    ('Vilka röster finns?', 'Det finns två svenska röster: NST och Alma. Båda är AI-röster som körs med det fria projektet Piper. NST har licensen CC0 och Alma CC BY 4.0.'),
+    ('Kan jag välja hastighet?', 'Ja. Du väljer hastighet i verktygsfältet innan du sparar. Ljudfilen får samma hastighet.'),
+    ('Kan rösten låta som en viss person?', 'Nej. Uppläsaren har två färdiga röster och kan inte härma en röst. För det behövs en tjänst som klonar röster.'),
+]
+PDF_FAQ = [
+    ('Hur får jag en PDF uppläst?', 'Öppna upplasaren.se, tryck på Öppna fil och välj PDF:en. Tryck sedan på Läs upp. Ordet som läses markeras i texten.'),
+    ('Laddas PDF:en upp till en server?', 'Nej. Filen öppnas i din webbläsare och lämnar aldrig datorn.'),
+    ('Kan en inskannad PDF läsas upp?', 'Nej, inte om sidorna bara är bilder. Uppläsaren säger då att filen troligen är en inskannad bild. Kör först textigenkänning (OCR) i ett annat program.'),
+    ('Fungerar lösenordsskyddade PDF:er?', 'Nej. Spara en kopia utan lösenord och öppna den i stället.'),
+    ('Vilka andra filer kan läsas upp?', 'Word (.docx), OpenDocument (.odt), RTF och vanliga textfiler. Du kan också klistra in text direkt.'),
 ]
 
 def faq_html(faq):
@@ -120,10 +148,10 @@ PAGES = {
     desc='Gör om svensk text till tal direkt i webbläsaren. Gratis och utan konto. Texten lämnar aldrig datorn. Läs upp inklistrad text, Word och PDF.',
     h1='Text till tal på svenska',
     body=f"""<p class="lead">Uppläsaren gör om svensk text till tal direkt i din webbläsare, gratis och utan konto. Texten lämnar aldrig datorn. Därför kan du få elevtexter, avtal eller mejl upplästa utan att något skickas iväg.</p>
-<div class="box">Många tjänster för text till tal laddar upp texten till sina servrar. Uppläsaren gör hela jobbet på din egen dator.</div>
+<div class="box">Tjänster för text till tal på nätet skickar ofta texten till en server. Uppläsaren gör hela jobbet på din egen dator.</div>
 {faq_html(TTT_FAQ)}""",
     faq=TTT_FAQ,
-    btns=[('Läs upp text nu', '/'), ('Hjälpmedel vid dyslexi', '/dyslexi'), ('Integritetspolicy', '/integritet')]),
+    btns=[('Läs upp text nu', '/'), ('Talsyntes på svenska', '/talsyntes'), ('Läs upp PDF', '/las-upp-pdf'), ('Gör ljudfil av text', '/ai-rost'), ('Hjälpmedel vid dyslexi', '/dyslexi'), ('Integritetspolicy', '/integritet')]),
   '/dyslexi': dict(
     title='Hjälpmedel vid dyslexi: läs upp text på svenska | Uppläsaren',
     desc='Gratis hjälpmedel vid dyslexi: Uppläsaren läser upp svensk text och markerar ordet som läses. Texten lämnar aldrig datorn, så elevtexter kan läsas upp tryggt.',
@@ -140,7 +168,81 @@ PAGES = {
 <p>Som lärare kan du få elevtexter upplästa utan att texterna lämnar datorn. Inga elevtexter skickas till oss.</p>
 <p>Vill ni använda Uppläsaren på hela skolan? Vi tar fram en skollicens. Med den ska Uppläsaren vara förinstallerad på skolans datorer. Skolan ska också få en gemensam uttalslista för elevnamn. Skriv till <!--email_off-->{CFG.get('contactEmail')}<!--/email_off--> om ni vill veta mer. Ni kan också trycka på För skolor i Uppläsaren.</p>""",
     faq=DYS_FAQ,
-    btns=[('Läs upp text nu', '/'), ('Text till tal på svenska', '/text-till-tal'), ('Integritetspolicy', '/integritet')]),
+    btns=[('Läs upp text nu', '/'), ('Text till tal på svenska', '/text-till-tal'), ('Extra anpassningar i skolan', '/extra-anpassningar'), ('Talsyntes på svenska', '/talsyntes'), ('Integritetspolicy', '/integritet')]),
+  '/talsyntes': dict(
+    title='Talsyntes på svenska: så fungerar det | Uppläsaren',
+    desc='Talsyntes gör om skriven text till tal. Så fungerar svensk talsyntes, var den finns och hur du provar den gratis i webbläsaren utan att texten lämnar datorn.',
+    h1='Talsyntes på svenska',
+    body=f"""<p class="lead">Talsyntes är teknik som gör om skriven text till tal. Med Uppläsaren provar du svensk talsyntes gratis i webbläsaren, och texten lämnar aldrig datorn.</p>
+<h2>Så fungerar talsyntes</h2>
+<ol>
+<li>Texten förbereds för uppläsning. Förkortningar, mått och klockslag skrivs ut som ord.</li>
+<li>Varje ord görs om till språkljud med hjälp av uttalsregler och en ordlista.</li>
+<li>En AI-röst gör om språkljuden till tal.</li>
+</ol>
+<p>I Uppläsaren sker alla tre stegen i din webbläsare, i Chrome eller Edge. Rösterna körs med det fria projektet Piper.</p>
+<h2>Var finns talsyntes?</h2>
+<p>Många datorer, surfplattor och telefoner har inbyggd uppläsning. Det finns också tjänster på nätet, och de skickar ofta texten till en server. Uppläsaren gör det inte. Därför passar den för texter som inte ska lämna datorn, som elevtexter eller avtal.</p>
+<div class="box">Uppläsaren markerar ordet som läses, har läsläge med läslinjal och kan spara uppläsningen som ljudfil.</div>
+{faq_html(TAL_FAQ)}""",
+    faq=TAL_FAQ,
+    btns=[('Prova talsyntes nu', '/'), ('Text till tal på svenska', '/text-till-tal'), ('Gör ljudfil av text', '/ai-rost'), ('Läs upp PDF', '/las-upp-pdf'), ('Extra anpassningar i skolan', '/extra-anpassningar')]),
+  '/extra-anpassningar': dict(
+    title='Extra anpassningar: talsyntes i skolan | Uppläsaren',
+    desc='Uppläsning med talsyntes kan användas som extra anpassning i skolan. Uppläsaren är gratis, utan konto, och texten lämnar aldrig datorn.',
+    h1='Extra anpassningar: talsyntes som stöd i skolan',
+    body=f"""<p class="lead">Uppläsning med talsyntes kan vara en extra anpassning för elever som har svårt att läsa. Uppläsaren är gratis, kräver inget konto och läser upp texten utan att den lämnar datorn.</p>
+<h2>Vad säger skollagen?</h2>
+<p>Enligt skollagen (3 kap. 5 §) ska en elev skyndsamt få stöd i form av extra anpassningar om eleven riskerar att inte nå de kunskaper som minst krävs. Lagen kallar det betygskriterier eller kriterier för bedömning av kunskaper. Stödet ges inom den vanliga undervisningen.</p>
+<p>Enligt Skolverket krävs varken diagnos eller formellt beslut. Räcker inte de extra anpassningarna ska det anmälas till rektorn. Rektorn ska då se till att elevens behov av särskilt stöd utreds.</p>
+<p>Skolverkets lärportal nämner digital teknik med anpassade programvaror bland exemplen på extra anpassningar. Talsyntes är ett exempel på sådan programvara. Uppläsaren är inte granskad eller rekommenderad av Skolverket. Det är skolan som avgör vilket stöd en elev behöver.</p>
+<p class="muted">Skollagen ändras den 1 juli 2028. Då tas begreppet extra anpassningar bort. I stället kommer stöd enligt 3 kap. 2 § och ny stödundervisning (3 kap. 5 a §). Den här sidan beskriver reglerna som gäller fram till dess.</p>
+<h2>Så kan Uppläsaren användas</h2>
+<ul>
+<li>Eleven lyssnar på instruktioner, läromedelstexter och egna texter.</li>
+<li>Ordet som läses markeras, så att eleven kan följa med i texten.</li>
+<li>Läsläget ger luftigare text, kortare rader och en läslinjal.</li>
+<li>Läraren kan lyssna på elevtexter vid bedömning, utan att texterna lämnar datorn.</li>
+</ul>
+<div class="box">Uppläsaren fungerar i webbläsaren, i Chrome eller Edge. Vi har provat webbversionen på Chromebook. Inget behöver installeras, men rösten hämtas en gång (cirka 60 MB).</div>
+{faq_html(EA_FAQ)}<h2>För skolor</h2>
+<p>Vill ni använda Uppläsaren på hela skolan? Vi tar fram en skollicens. Skriv till <!--email_off-->{CFG.get('contactEmail')}<!--/email_off--> om ni vill veta mer.</p>
+<h2>Källor</h2>
+<p class="muted">Skollagen (2010:800) 3 kap. 5 och 7 §§. Skolverket: Kommentarer till Skolverkets allmänna råd om arbete med extra anpassningar, särskilt stöd och åtgärdsprogram (2022). Skolverket: Introduktion till modul NPF och tillgänglig utbildning (2024). Skolverkets lärportal: Extra anpassningar i matematikundervisningen (2019).</p>
+<div class="btns"><a class="btn" href="https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/skollag-2010800_sfs-2010-800/">Skollagen</a><a class="btn" href="https://www.skolverket.se/download/18.66960151804bed21fd2c46/1656325658474/pdf10021.pdf">Skolverkets kommentarer (2022)</a><a class="btn" href="https://skolverket.se/download/18.3843b3d6190098a6c74af/1718195803945/Introduktion%20till%20modul%20NPF%20och%20tillg%C3%A4nglig%20utbildning.pdf">Skolverket om NPF (2024)</a><a class="btn" href="https://larportalen.skolverket.se/api/resource/P03WCPLAR120546">Skolverkets lärportal (2019)</a></div>""",
+    faq=EA_FAQ,
+    btns=[('Läs upp text nu', '/'), ('Hjälpmedel vid dyslexi', '/dyslexi'), ('Talsyntes på svenska', '/talsyntes')]),
+  '/ai-rost': dict(
+    title='Svensk AI-röst gratis – gör en ljudfil av text | Uppläsaren',
+    desc='Gör om svensk text till en MP3-fil med AI-röst, gratis och utan konto. Rösten körs i webbläsaren, så texten laddas aldrig upp.',
+    h1='Svensk AI-röst gratis',
+    body=f"""<p class="lead">Uppläsaren läser upp svensk text med en AI-röst och kan spara uppläsningen som MP3-fil. Det är gratis och kräver inget konto. Texten laddas aldrig upp.</p>
+<h2>Så gör du en ljudfil av text</h2>
+<ol>
+<li>Öppna Uppläsaren i Chrome eller Edge. Klistra in texten, eller öppna en Word- eller PDF-fil.</li>
+<li>Välj röst och hastighet i verktygsfältet.</li>
+<li>Tryck på Spara som ljud. Du får en MP3-fil (64 kbit/s, mono) med hela texten.</li>
+</ol>
+<h2>Vad Uppläsaren passar till</h2>
+<p>Uppläsaren är gjord för att läsa upp text tydligt, till exempel läromedel, artiklar eller egna texter att lyssna på i telefonen. Behöver du många olika röster, känslolägen eller en klonad röst passar en annan tjänst bättre.</p>
+{faq_html(AI_FAQ)}""",
+    faq=AI_FAQ,
+    btns=[('Gör en ljudfil nu', '/'), ('Text till tal på svenska', '/text-till-tal'), ('Talsyntes på svenska', '/talsyntes'), ('Läs upp PDF', '/las-upp-pdf')]),
+  '/las-upp-pdf': dict(
+    title='Läs upp PDF på svenska – gratis i webbläsaren | Uppläsaren',
+    desc='Få en PDF uppläst på svenska direkt i webbläsaren. Gratis och utan konto. Filen laddas aldrig upp. Fungerar även med Word, ODT och RTF.',
+    h1='Läs upp PDF på svenska',
+    body=f"""<p class="lead">Öppna PDF-filen i Uppläsaren och tryck på Läs upp. Texten läses upp på svenska i webbläsaren, gratis, och filen laddas aldrig upp.</p>
+<h2>Så läser du upp en PDF</h2>
+<ol>
+<li>Öppna Uppläsaren i Chrome eller Edge och tryck på Öppna fil.</li>
+<li>Välj PDF:en. Texten hämtas ur filen och visas i Uppläsaren.</li>
+<li>Tryck på Läs upp. Ordet som läses markeras, och du kan trycka på ett ord för att börja därifrån.</li>
+</ol>
+<p>Ord som är avstavade vid radslut sätts ihop igen, så att de läses som hela ord. Är texten uppdelad i spalter eller tabeller kan ordningen ibland bli fel.</p>
+{faq_html(PDF_FAQ)}""",
+    faq=PDF_FAQ,
+    btns=[('Öppna en PDF nu', '/'), ('Text till tal på svenska', '/text-till-tal'), ('Gör ljudfil av text', '/ai-rost'), ('Talsyntes på svenska', '/talsyntes')]),
 }
 
 def llms():
@@ -156,6 +258,10 @@ Pris: gratis, utan konto och utan reklam. Priset gäller den {PRICE_DATE}.
 - [Uppläsaren]({SITE}/): själva verktyget. Klistra in text eller öppna Word, PDF, ODT, RTF eller textfil och tryck Läs upp.
 - [Text till tal på svenska]({SITE}/text-till-tal): hur det fungerar, röster, filer, MP3 och vanliga frågor.
 - [Hjälpmedel vid dyslexi]({SITE}/dyslexi): uppläsning med markering, läsläge och den skollicens vi tar fram.
+- [Talsyntes på svenska]({SITE}/talsyntes): vad talsyntes är, hur den fungerar och var den finns.
+- [Extra anpassningar]({SITE}/extra-anpassningar): uppläsning med talsyntes som extra anpassning i skolan.
+- [Svensk AI-röst gratis]({SITE}/ai-rost): gör en MP3-fil av text utan att texten laddas upp.
+- [Läs upp PDF]({SITE}/las-upp-pdf): få PDF, Word, ODT och RTF upplästa på svenska.
 - [Integritetspolicy]({SITE}/integritet): texten lämnar aldrig datorn; ingen spårning.
 """
 
