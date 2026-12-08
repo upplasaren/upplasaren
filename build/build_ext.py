@@ -35,6 +35,15 @@ if '--test-site' in sys.argv:
     site = sys.argv[sys.argv.index('--test-site') + 1]
     for f, a, b in (('offscreen.js', 'https://upplasaren.pages.dev/', site), ('manifest.json', 'https://upplasaren.pages.dev', site.rstrip('/'))):
         p2 = dist / f; p2.write_text(p2.read_text().replace(a, b))
+    # teströsterna (låtsasröst) ersätter de inbyggda summorna, bara i testbygget
+    if '--test-voices' in sys.argv:
+        import hashlib
+        vd = pathlib.Path(sys.argv[sys.argv.index('--test-voices') + 1])
+        pins = {v['key']: {'size': v['size'], 'sha256': v['sha256'], 'cfgSha256': hashlib.sha256((vd.parent / v['config']).read_bytes()).hexdigest()}
+                for v in json.loads((vd / 'manifest.json').read_text())}
+        p3 = dist / 'offscreen.js'; t3 = p3.read_text()
+        t3, n = re.subn(r'const PINNED = \{.*?\n\};', 'const PINNED = ' + json.dumps(pins) + ';', t3, flags=re.S); assert n == 1
+        p3.write_text(t3)
     print('testbygge', dist); sys.exit()
 z = OUT / f'upplasaren-chrome-{ver}.zip'
 with zipfile.ZipFile(z, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as zf:

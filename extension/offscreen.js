@@ -44,6 +44,15 @@ const okKey = s => typeof s === 'string' && /^[A-Za-z0-9][\w.-]{0,63}$/.test(s);
 const okPath = s => typeof s === 'string' && s.length <= 200 && /^[\w\/.-]+$/.test(s) && !s.includes('..') && !s.includes('//') && !s.startsWith('/');
 const okSize = (n, max) => Number.isInteger(n) && n > 0 && n <= max;
 const okStr = (s, n) => typeof s === 'string' && s.length <= n;
+// Rösterna som tillägget litar på, inbyggda vid bygget. Summorna är kontrollerade mot både upplasaren.pages.dev och Hugging Face
+// (rhasspy/piper-voices) den 8 dec 2026. Även om någon tog över webbplatsen kan den inte lura i tillägget en annan röst.
+// Ny röst = ny version av tillägget.
+const PINNED = {
+  'sv_SE-nst-medium': {size: 63104526, sha256: 'df011f56825a59dd1efc080c38a65a1ef70407e60f63050e9246f43a3d7e471e', cfgSha256: 'd45dd74cbb4eca58694bf04a97e243044092476f28a55ae26424f0653086980a'},
+  'sv_SE-alma-medium': {size: 63434611, sha256: 'f75455eb6afeb1db9e2905d5bd7e4115afcd3710e0d399b6a40981766d32fedc', cfgSha256: '6924380892f769afa92fc6b28ff91d558690d7fb4e3ef8cbf821cefadc8f38fe'},
+  'sv_SE-lisa-medium': {size: 63511038, sha256: '94cae912b31d6e9140d3f5160f1815951588600c7a9e43d539ba1e81a110d131', cfgSha256: '51e48b65d7427aee9e8e736b370ff4fe6e3e45e47a56e5d8819647b7076ffb0a'},
+};
+const sha256hex = async u => [...new Uint8Array(await crypto.subtle.digest('SHA-256', u))].map(b => b.toString(16).padStart(2, '0')).join('');
 function voiceList(l) {
   if (!Array.isArray(l) || !l.length || l.length > MAX_VOICES) return null;
   const out = [], seen = new Set();
@@ -54,10 +63,12 @@ function voiceList(l) {
     let total = 0; const parts = [];
     for (const q of v.parts) { if (!q || !okPath(q.url) || !okSize(q.size, MAX_PART)) return null; total += q.size; parts.push({url: q.url, size: q.size}); }
     if (total > MAX_VOICE || (v.size !== undefined && v.size !== total)) return null;
+    const pin = PINNED[v.key];
+    if (!pin || pin.size !== total || pin.sha256 !== v.sha256.toLowerCase()) continue;   // okänd eller ändrad röst: visas inte
     seen.add(v.key);
     out.push({key: v.key, name: v.name, quality: okStr(v.quality, 20) ? v.quality : '', config: v.config, size: total, sha256: v.sha256.toLowerCase(), parts});
   }
-  return out;
+  return out.length ? out : null;
 }
 const netError = e => e && e.name === 'TypeError' ? 'ingen kontakt med webbplatsen – kontrollera internet' : String(e && e.message || e);
 // Hämtar en fil från röstwebbplatsen, aldrig mer än max byte, och ger upp om inget kommer på 30 sekunder
@@ -116,7 +127,10 @@ function downloadVoice(key) {
   d.promise = (async () => {
     const meta = okKey(key) && (await getCatalog()).find(v => v.key === key);
     if (!meta) throw new Error('rösten finns inte i listan (ingen internetanslutning?)');
-    const cfg = await fetchJson(meta.config);
+    const pin = PINNED[key];
+    const cfgBytes = await fetchBytes(meta.config, MAX_JSON);
+    if (!pin || await sha256hex(cfgBytes) !== pin.cfgSha256) throw new Error('röstens inställningar var skadade');
+    const cfg = JSON.parse(new TextDecoder().decode(cfgBytes));
     if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) throw new Error('röstens inställningar var skadade');
     const onnx = new Uint8Array(meta.size); let got = 0;
     for (const part of meta.parts) {
@@ -125,8 +139,7 @@ function downloadVoice(key) {
       onnx.set(c, got); got += c.length;
     }
     // exakt samma röst som på webbplatsen
-    const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', onnx))].map(b => b.toString(16).padStart(2, '0')).join('');
-    if (h !== meta.sha256) throw new Error('rösten var skadad');
+    if (await sha256hex(onnx) !== pin.sha256) throw new Error('rösten var skadad');
     await dbPut(key, {cfg, onnx}); d.frac = 1;
   })().catch(e => { d.error = String(e && e.message || e); note('nedladdning misslyckades'); throw e; }).finally(() => { if (!d.error) downloads.delete(key); });
   d.promise.catch(() => {});
