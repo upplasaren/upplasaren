@@ -1,0 +1,3 @@
+/* Markeringen på webbsidan: meningen som läses och ordet just nu (samma färger som Uppläsaren) */
+::highlight(upplasaren-sent) { background-color: #E3EEFF; color: #1F2937; }
+::highlight(upplasaren-word) { background-color: #FFD166; color: #1F2937; }

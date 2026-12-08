@@ -48,3 +48,9 @@ Uppläsaren är fri programvara under **GPL-3.0-or-later** (se `LICENSE`).
 | Uttalsordlista: [Folkets lexikon](https://folkets-lexikon.csc.kth.se/) (Viggo Kann och Joachim Hollman, KTH) via [ipa-dict](https://github.com/open-dict-data/ipa-dict) | CC BY-SA 2.5 |
 
 Den bearbetade uttalsordlistan (`build/mklex.py` + `build/ipa-dict-sv.txt` → inbakad i `index.html`) delas under CC BY-SA 2.5.
+
+## Chrome-tillägg
+
+Mappen `extension/` innehåller Uppläsaren som Chrome-tillägg: markera text på vilken webbsida som helst och tryck Alt+Shift+L (eller högerklicka → Läs upp markerad text). Samma röstmotor och uttal som webbappen; texten lämnar aldrig webbläsaren. Rösterna hämtas en gång från upplasaren.pages.dev och kontrolleras med SHA-256.
+
+Bygg: `python3 build/build_ext.py` → `extension-dist/upplasaren-chrome/` och en zip för Chrome Web Store.

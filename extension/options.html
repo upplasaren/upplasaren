@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="sv">
+<meta charset="utf-8">
+<title>Uppläsaren – inställningar</title>
+<link rel="stylesheet" href="ui.css">
+<body class="page">
+<div class="wrap">
+  <h1><img src="icons/48.png" alt=""> Uppläsaren</h1>
+  <div id="welcome" class="welcome" hidden>
+    <b>Välkommen!</b> Rösten hämtas nu en gång (ca 60 MB). Sedan fungerar uppläsningen utan internet.
+    <p class="muted">Så läser du upp text: markera texten på en webbsida och tryck <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd>,
+      eller högerklicka och välj <b>Läs upp markerad text</b>. Utan markering läses hela sidan.
+      Tips: fäst Uppläsaren i verktygsfältet (pusselbiten uppe till höger → nålen).</p>
+  </div>
+
+  <h2>Röster</h2>
+  <p class="muted">Rösterna sparas i webbläsaren. Texten du läser upp lämnar aldrig datorn.</p>
+  <div id="voices" class="voices"><p class="muted">Läser in…</p></div>
+
+  <h2>Hastighet</h2>
+  <div class="row"><input id="rate" type="range" min="0.6" max="1.6" step="0.05" value="1" style="max-width:320px"><b id="rateVal">1.00×</b>
+    <button id="tryRate" class="small">▶ Provlyssna</button></div>
+
+  <h2>Uttalslista</h2>
+  <p class="muted">Ord som rösten säger fel. Skriv ordet och hur det ska låta, t.ex. <b>Nguyen</b> → <b>Ngujen</b>.
+    Har du en lista sparad i Uppläsaren på webben kan du exportera den där och importera den här.</p>
+  <div class="row">
+    <input id="lexWord" type="text" placeholder="Ord" style="max-width:200px" aria-label="Ord">
+    <input id="lexSay" type="text" placeholder="Ska låta som" style="max-width:220px" aria-label="Ska låta som">
+    <button id="lexTry" class="small">▶ Lyssna</button>
+    <button id="lexAdd" class="small primary">Lägg till</button>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button id="lexImport" class="small">Importera lista…</button>
+    <button id="lexExport" class="small">Exportera lista</button>
+    <input id="lexFile" type="file" accept=".json,application/json" hidden>
+    <span id="lexMsg" class="muted small" aria-live="polite"></span>
+  </div>
+  <div id="lex" class="lex"></div>
+
+  <h2>Kortkommandon</h2>
+  <p class="muted"><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> läser markerad text (eller hela sidan) · <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> stoppar.</p>
+  <button id="keys" class="small">Ändra kortkommandon</button>
+</div>
+<script src="common.js"></script>
+<script src="options.js"></script>
+</body>
+</html>
