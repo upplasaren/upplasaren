@@ -17,9 +17,11 @@ parts = {
     '%%PDFW_GZ%%': gz(NM / 'pdfjs-dist/build/pdf.worker.min.mjs'),
     '%%LAME_GZ%%': gz(NM / 'lamejs/lame.min.js'),
 }
-import json, urllib.parse
+import json, urllib.parse, sys
+sys.path.insert(0, str(H)); import sitepages
 cfg = json.loads((H / 'config.json').read_text())
 # '<' skrivs som JSON-kod så att ett värde i config.json aldrig kan avsluta skriptblocket (t.ex. '</script>')
+parts['%%APP_HEAD%%'] = sitepages.app_head()   # titel, beskrivning och JSON-LD (samma beskrivning som textsidorna)
 parts['%%CONFIG%%'] = json.dumps(cfg, ensure_ascii=False).replace('<', chr(92) + 'u003c')
 parts['%%CSP_EXTRA%%'] = (' ' + '{0.scheme}://{0.netloc}'.format(urllib.parse.urlparse(cfg['statsUrl']))) if cfg.get('statsUrl') else ''
 import re

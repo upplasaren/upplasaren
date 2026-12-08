@@ -12,7 +12,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co%%CSP_EXTRA%%; media-src blob:; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>Uppläsaren</title>
+%%APP_HEAD%%
 <style>
   :root{--bg:#FBF6E9;--panel:#fff;--ink:#1F2937;--muted:#6B7280;--accent:#2563EB;--word:#FFD166;--sent:#E3EEFF;
         --fs:22px;--font:Verdana,Tahoma,sans-serif}
@@ -123,6 +123,9 @@
     body.more .toolbar>button:not(#play):not(#stop):not(#moreBtn){flex:1 1 calc(25% - 8px)}
     body.more .toolbar>.group{flex:1 1 calc(50% - 8px)}
   }
+  a.linkBtn{font-size:16px;border-radius:10px;border:1px solid #D6D3CB;background:var(--panel);color:var(--ink);padding:9px 14px;text-decoration:none;display:inline-block}
+  a.linkBtn:hover{border-color:#A8A29E}
+  .guideBtns{justify-content:flex-start;flex-wrap:wrap}
   kbd{background:#F3F4F6;border:1px solid #D1D5DB;border-bottom-width:2px;border-radius:5px;padding:1px 6px;font-size:13px}
 </style>
 </head>
@@ -215,7 +218,7 @@
 <dialog id="aboutDlg" class="dlg">
   <h2>Om Uppläsaren</h2>
   <h3>Integritet</h3>
-  <p>Texten du klistrar in bearbetas bara i din webbläsare. Den skickas aldrig någonstans och sparas inte. Sidan får bara hämta röstmodeller, från sin egen webbplats eller från Hugging Face. All annan nätverkstrafik är spärrad.</p>
+  <p>Texten du klistrar in bearbetas bara i din webbläsare. Den skickas aldrig någonstans och sparas inte. Sidan får bara hämta röstmodeller. All annan nätverkstrafik är spärrad.</p>
   <p id="statsInfo">Vi räknar anonymt hur många som öppnar sidan och startar en uppläsning. Ingen text, inga kakor och inget som visar vem du är skickas.</p>
   <h3>Byggd med fri programvara</h3>
   <ul>
@@ -226,6 +229,12 @@
     <li><b>Folkets lexikon</b> (Viggo Kann och Joachim Hollman, KTH) via ipa-dict, uttalsordlista under CC BY-SA 2.5. Vår bearbetade ordlista delas under samma licens.</li>
   </ul>
   <p>Uppläsaren är fri programvara under GPL-3.0.</p>
+  <h3>Läs mer</h3>
+  <div class="dlgBtns guideBtns">
+    <a class="linkBtn" href="/text-till-tal">Text till tal på svenska</a>
+    <a class="linkBtn" href="/dyslexi">Hjälpmedel vid dyslexi</a>
+    <a class="linkBtn" href="/integritet">Integritetspolicy</a>
+  </div>
   <div class="dlgBtns">
     <button id="sourceBtn" class="primary">Källkod på GitHub</button>
     <button class="dlgClose">Stäng</button>
@@ -1344,7 +1353,7 @@ try {
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
       a.download = 'Uppläsning ' + new Date().toISOString().slice(0, 10) + '.mp3';
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-      expText.textContent = 'Klar! Ljudfilen (' + (blob.size < 1e6 ? Math.max(1, Math.round(blob.size / 1e3)) + ' kB' : (blob.size / 1e6).toFixed(1) + ' MB') + ') har sparats i Hämtade filer.';
+      expText.textContent = 'Klar. Ljudfilen (' + (blob.size < 1e6 ? Math.max(1, Math.round(blob.size / 1e3)) + ' kB' : (blob.size / 1e6).toFixed(1) + ' MB') + ') har sparats i Hämtade filer.';
       track('mp3_saved');
       expTimer = setTimeout(() => { exp.hidden = true; }, 6000);
     } catch (e) {

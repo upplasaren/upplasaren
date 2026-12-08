@@ -12,7 +12,14 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co; media-src blob:; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>Uppläsaren</title>
+<title>Uppläsaren – text till tal på svenska, gratis och privat</title>
+<meta name="description" content="Läs upp text på svenska direkt i webbläsaren. Gratis och utan konto. Texten lämnar aldrig datorn. Klistra in text eller öppna Word, PDF och textfiler.">
+<meta property="og:title" content="Uppläsaren – text till tal på svenska, gratis och privat">
+<meta property="og:description" content="Uppläsaren läser upp svensk text med naturlig röst direkt i webbläsaren, gratis och utan att texten lämnar datorn.">
+<meta property="og:url" content="https://upplasaren.se/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="sv_SE">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Organization", "@id": "https://upplasaren.se/#org", "name": "Uppläsaren", "url": "https://upplasaren.se/", "description": "Uppläsaren läser upp svensk text med naturlig röst direkt i webbläsaren, gratis och utan att texten lämnar datorn.", "legalName": "F. Rodin Lead Generation \u0026 Marketing AB", "email": "kontakt@upplasaren.se"}, {"@type": "WebApplication", "@id": "https://upplasaren.se/#app", "name": "Uppläsaren", "url": "https://upplasaren.se/", "description": "Uppläsaren läser upp svensk text med naturlig röst direkt i webbläsaren, gratis och utan att texten lämnar datorn.", "applicationCategory": "UtilitiesApplication", "operatingSystem": "Any", "browserRequirements": "Uppdaterad webbläsare, till exempel Chrome eller Edge", "inLanguage": "sv", "isAccessibleForFree": true, "publisher": {"@id": "https://upplasaren.se/#org"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "SEK"}}]}</script>
 <style>
   :root{--bg:#FBF6E9;--panel:#fff;--ink:#1F2937;--muted:#6B7280;--accent:#2563EB;--word:#FFD166;--sent:#E3EEFF;
         --fs:22px;--font:Verdana,Tahoma,sans-serif}
@@ -123,6 +130,9 @@
     body.more .toolbar>button:not(#play):not(#stop):not(#moreBtn){flex:1 1 calc(25% - 8px)}
     body.more .toolbar>.group{flex:1 1 calc(50% - 8px)}
   }
+  a.linkBtn{font-size:16px;border-radius:10px;border:1px solid #D6D3CB;background:var(--panel);color:var(--ink);padding:9px 14px;text-decoration:none;display:inline-block}
+  a.linkBtn:hover{border-color:#A8A29E}
+  .guideBtns{justify-content:flex-start;flex-wrap:wrap}
   kbd{background:#F3F4F6;border:1px solid #D1D5DB;border-bottom-width:2px;border-radius:5px;padding:1px 6px;font-size:13px}
 </style>
 </head>
@@ -215,7 +225,7 @@
 <dialog id="aboutDlg" class="dlg">
   <h2>Om Uppläsaren</h2>
   <h3>Integritet</h3>
-  <p>Texten du klistrar in bearbetas bara i din webbläsare. Den skickas aldrig någonstans och sparas inte. Sidan får bara hämta röstmodeller, från sin egen webbplats eller från Hugging Face. All annan nätverkstrafik är spärrad.</p>
+  <p>Texten du klistrar in bearbetas bara i din webbläsare. Den skickas aldrig någonstans och sparas inte. Sidan får bara hämta röstmodeller. All annan nätverkstrafik är spärrad.</p>
   <p id="statsInfo">Vi räknar anonymt hur många som öppnar sidan och startar en uppläsning. Ingen text, inga kakor och inget som visar vem du är skickas.</p>
   <h3>Byggd med fri programvara</h3>
   <ul>
@@ -226,6 +236,12 @@
     <li><b>Folkets lexikon</b> (Viggo Kann och Joachim Hollman, KTH) via ipa-dict, uttalsordlista under CC BY-SA 2.5. Vår bearbetade ordlista delas under samma licens.</li>
   </ul>
   <p>Uppläsaren är fri programvara under GPL-3.0.</p>
+  <h3>Läs mer</h3>
+  <div class="dlgBtns guideBtns">
+    <a class="linkBtn" href="/text-till-tal">Text till tal på svenska</a>
+    <a class="linkBtn" href="/dyslexi">Hjälpmedel vid dyslexi</a>
+    <a class="linkBtn" href="/integritet">Integritetspolicy</a>
+  </div>
   <div class="dlgBtns">
     <button id="sourceBtn" class="primary">Källkod på GitHub</button>
     <button class="dlgClose">Stäng</button>
@@ -636,7 +652,7 @@ try {
   const dl = $('dl'), dlText = $('dlText'), dlBtn = $('dlBtn'), dlBar = $('dlBar');
   const HF = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/';
   const TEST = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) && window.UPPLASAREN_TEST || null;   // bara vid automatiska tester, aldrig på webben
-  const CONFIG = {"contactEmail": "", "sourceUrl": "https://github.com/upplasaren/upplasaren", "statsUrl": "", "statsKey": "", "voiceSource": "self"};
+  const CONFIG = {"contactEmail": "kontakt@upplasaren.se", "sourceUrl": "https://github.com/upplasaren/upplasaren", "statsUrl": "", "statsKey": "", "voiceSource": "self", "description": "Uppläsaren läser upp svensk text med naturlig röst direkt i webbläsaren, gratis och utan att texten lämnar datorn.", "siteUrl": "https://upplasaren.se", "priceDate": "8 december 2026", "indexNowKey": "e41da18a429495aec4eddacd6a582e75"};
   // På webben (http/https) med rösterna uppladdade bredvid sidan: hämta dem därifrån automatiskt. Som lokal fil: Hugging Face.
   const SELF_HOSTED = CONFIG.voiceSource === 'self' && /^https?:$/.test(location.protocol);
   // Anonym räkning: bara händelsens namn skickas, aldrig text eller något som identifierar besökaren.
@@ -1363,7 +1379,7 @@ try {
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
       a.download = 'Uppläsning ' + new Date().toISOString().slice(0, 10) + '.mp3';
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-      expText.textContent = 'Klar! Ljudfilen (' + (blob.size < 1e6 ? Math.max(1, Math.round(blob.size / 1e3)) + ' kB' : (blob.size / 1e6).toFixed(1) + ' MB') + ') har sparats i Hämtade filer.';
+      expText.textContent = 'Klar. Ljudfilen (' + (blob.size < 1e6 ? Math.max(1, Math.round(blob.size / 1e3)) + ' kB' : (blob.size / 1e6).toFixed(1) + ' MB') + ') har sparats i Hämtade filer.';
       track('mp3_saved');
       expTimer = setTimeout(() => { exp.hidden = true; }, 6000);
     } catch (e) {

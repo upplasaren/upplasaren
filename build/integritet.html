@@ -7,7 +7,8 @@
 <link rel="canonical" href="https://upplasaren.se/integritet">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Integritetspolicy – Uppläsaren</title>
+<title>Integritetspolicy – Uppläsaren: texten lämnar aldrig datorn</title>
+<meta name="description" content="Uppläsaren samlar inte in, sparar inte och skickar inte vidare någon text eller några personuppgifter. All uppläsning sker i din webbläsare.">
 <style>
   *{box-sizing:border-box;scrollbar-width:none}
   *::-webkit-scrollbar{display:none}
@@ -24,31 +25,37 @@
 <body>
 <main>
   <h1>Integritetspolicy för Uppläsaren</h1>
-  <p class="muted">Gäller webbappen på upplasaren.se och tillägget Uppläsaren för Chrome. Senast uppdaterad 8 december 2026.</p>
+  <p class="muted">Gäller webbappen på upplasaren.se och tillägget Uppläsaren för Chrome. Sidan uppdaterades den 8 december 2026.</p>
 
-  <div class="box"><b>Kort sagt:</b> texten du läser upp lämnar aldrig din dator. Uppläsaren samlar inte in, sparar inte och skickar inte vidare någon text eller några personuppgifter.</div>
+  <div class="box"><b>Kort sagt:</b> Texten du läser upp lämnar aldrig din dator. Inget av det du läser upp skickas till oss eller sparas hos oss. Det som sparas är rösterna och dina inställningar, bara i din egen webbläsare.</div>
 
   <h2>Texten du läser upp</h2>
-  <p>All uppläsning sker i din egen webbläsare. Texten, både markerad text på webbsidor och text du klistrar in eller öppnar som fil, omvandlas till tal lokalt på din dator. Den skickas aldrig till någon server, varken till oss eller till någon annan, och den sparas inte.</p>
+  <p>All uppläsning sker i din egen webbläsare. Texten görs om till tal på din dator. Det gäller markerad text på webbsidor, text du klistrar in och filer du öppnar. Texten skickas aldrig till någon server, varken till oss eller till någon annan. Den sparas inte heller.</p>
 
   <h2>Vad som hämtas från internet</h2>
-  <p>Första gången du använder en röst hämtas röstfilen (cirka 60 MB) från upplasaren.pages.dev. Hämtningen innehåller ingen text och inga uppgifter om dig. Röstfilen kontrolleras mot en inbyggd kontrollsumma och sparas sedan i webbläsaren, så att uppläsningen fungerar utan internet.</p>
-  <p>Som vid alla besök på en webbplats ser webbservern din IP-adress när filen hämtas. Webbplatsen drivs av Cloudflare, som hanterar sådana tekniska loggar enligt sin egen integritetspolicy. Vi använder inte loggarna till något.</p>
+  <p>Första gången du använder en röst hämtas röstfilen (cirka 60 MB). Webbappen hämtar den från upplasaren.se. Tillägget hämtar den från upplasaren.pages.dev, första gången direkt när du installerar det. Tillsammans med röstfilen hämtas en lista över vilka röster som finns.</p>
+  <p>Hämtningen innehåller ingen text och inga uppgifter om dig. Röstfilen kontrolleras mot en kontrollsumma och sparas sedan i webbläsaren. Efter det fungerar uppläsningen utan internet. För att öppna webbappen igen behöver du internet.</p>
+  <p>Som vid alla besök på en webbplats ser webbservern din IP-adress när sidan eller röstfilen hämtas. Webbplatsen drivs av Cloudflare, som hanterar sådana tekniska loggar enligt sin egen integritetspolicy. Vi använder inte loggarna till något.</p>
 
   <h2>Vad som sparas på din dator</h2>
   <ul>
     <li>De röster du har hämtat.</li>
-    <li>Dina inställningar: vald röst och hastighet.</li>
+    <li>Listan över vilka röster som finns.</li>
+    <li>Dina inställningar: vald röst och hastighet. I webbappen sparas också textstorlek, typsnitt och läsläge.</li>
     <li>Din egen uttalslista, om du skapar en.</li>
   </ul>
-  <p>Allt detta ligger bara i din webbläsare. Du kan ta bort det när som helst: ta bort rösterna i tilläggets inställningar, eller avinstallera tillägget, så försvinner allt.</p>
+  <p>Allt detta ligger bara i din webbläsare, och du kan ta bort det när som helst.</p>
+  <ul>
+    <li><b>Webbappen:</b> rensa webbplatsdata för upplasaren.se i webbläsarens inställningar.</li>
+    <li><b>Tillägget:</b> ta bort rösterna i tilläggets inställningar, eller avinstallera tillägget.</li>
+  </ul>
 
   <h2>Behörigheter i Chrome-tillägget</h2>
   <ul>
-    <li><b>Aktiv flik och skript:</b> tillägget läser texten på sidan bara när du själv ber om uppläsning (knapp, högerklick eller kortkommando), och bara i den fliken.</li>
-    <li><b>Högerklicksmeny:</b> för valet ”Läs upp markerad text”.</li>
+    <li><b>Aktiv flik och skript:</b> tillägget läser texten på sidan bara när du själv ber om uppläsning (knapp, högerklick eller kortkommando). Det gäller bara den fliken.</li>
+    <li><b>Högerklicksmeny:</b> för valen ”Läs upp markerad text” och ”Läs upp sidan”.</li>
     <li><b>Osynligt dokument:</b> röstmotorn och ljudet körs i ett dolt dokument i tillägget.</li>
-    <li><b>Lagring:</b> för röster och inställningar enligt ovan.</li>
+    <li><b>Lagring:</b> för inställningar och uttalslista enligt ovan.</li>
     <li><b>upplasaren.pages.dev:</b> bara för att hämta röstfilerna.</li>
   </ul>
 
@@ -56,9 +63,9 @@
   <p>Uppläsaren använder inga kakor för spårning, ingen statistik, ingen reklam och inga analysverktyg. Inga uppgifter säljs eller lämnas ut till någon.</p>
 
   <h2>Ansvarig och kontakt</h2>
-  <p>F. Rodin Lead Generation &amp; Marketing AB, org.nr 556896-4083.<br>E-post: rodinmarketing@gmail.com</p>
+  <p>F. Rodin Lead Generation &amp; Marketing AB, org.nr 556896-4083.<br>E-post: kontakt@upplasaren.se</p>
 
-  <a class="btn" href="/">Till Uppläsaren</a>
+  <a class="btn" href="/">Öppna Uppläsaren</a>
 </main>
 </body>
 </html>

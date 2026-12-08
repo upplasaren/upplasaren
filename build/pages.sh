@@ -12,4 +12,5 @@ case "$csp" in *huggingface*|*hf.co*) echo 'CSP innehåller fortfarande huggingf
 grep -q '"voiceSource": *"self"' dist/index.html || { echo 'index.html är inte byggd med voiceSource "self" (build/config.json)'; exit 1; }
 cp build/_headers dist/_headers
 cp build/integritet.html dist/integritet.html
+python3 build/sitepages.py dist
 python3 build/fetch_voices.py dist/voices
