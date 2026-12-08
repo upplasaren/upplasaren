@@ -33,7 +33,8 @@ def app_head():
     return (f'<title>{html.escape(APP_TITLE)}</title>\n<meta name="description" content="{html.escape(APP_DESC)}">\n'
             f'<meta property="og:title" content="{html.escape(APP_TITLE)}">\n<meta property="og:description" content="{html.escape(DESC)}">\n'
             f'<meta property="og:url" content="{SITE}/">\n<meta property="og:type" content="website">\n<meta property="og:locale" content="sv_SE">\n'
-            f'<script type="application/ld+json">{jsonld([ORG, APP])}</script>')
+            f'<script type="application/ld+json">{jsonld([ORG, APP])}</script>'
+            + (f'\n<meta name="msvalidate.01" content="{html.escape(CFG["bingVerify"])}">' if CFG.get('bingVerify') else ''))   # Bing Webmaster Tools
 
 CSS = """*{box-sizing:border-box;scrollbar-width:none}*::-webkit-scrollbar{display:none}
 body{margin:0;background:#FBF6E9;color:#1F2937;font:18px/1.65 "Segoe UI",system-ui,-apple-system,Arial,sans-serif}
