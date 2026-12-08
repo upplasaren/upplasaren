@@ -13,4 +13,5 @@ grep -q '"voiceSource": *"self"' dist/index.html || { echo 'index.html är inte 
 cp build/_headers dist/_headers
 cp build/integritet.html dist/integritet.html
 python3 build/sitepages.py dist
+python3 build/demopages.py dist
 python3 build/fetch_voices.py dist/voices
