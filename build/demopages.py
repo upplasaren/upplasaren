@@ -27,6 +27,7 @@ h1{font-size:30px;line-height:1.2;margin:10px 0 8px}
 .w{border-radius:4px;cursor:pointer}
 .w.cur{background:#FDE68A;box-shadow:0 0 0 2px #FDE68A}
 .src{color:#4B5563;font-size:15px;margin:10px 0 0}
+video{display:block;width:100%;height:auto;border-radius:12px;border:2px solid #E5E7EB;margin:6px 0 4px;background:#F3F4F6}
 h2{font-size:22px;margin:30px 0 6px}
 ul{padding-left:22px}li{margin:6px 0}
 .btns{display:flex;gap:10px;flex-wrap:wrap;margin:24px 0 6px}
@@ -56,16 +57,21 @@ tm.textContent='0:00 / '+f(D.duration);label();
 
 def page(d, data):
     k, g = html.escape(d['kommun']), html.escape(d['genitiv'])
-    title = f"Så kan {d['genitiv']} startsida låta – Uppläsaren"
+    title = f"Så kan {d['genitiv']} webbplats låta – Uppläsaren"
     payload = json.dumps(data, ensure_ascii=False).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
     mail = (f'<a class="btn primary" href="mailto:{EMAIL}?subject={html.escape("Uppläsning för " + d["kommun"])}">'
             f'<!--email_off-->Mejla {EMAIL}<!--/email_off--></a>') if EMAIL else ''
+    vid = ''
+    if (DEMOS / f"{d['slug']}-video.mp4").exists():
+        vid = (f'<p class="lead">Videon visar knappen på en riktig sida på {html.escape(d["host"])}. Knappen är inte installerad hos er, '
+               f'den lades in i vår egen webbläsare för inspelningen.</p>'
+               f'<video controls preload="metadata" playsinline poster="/webb/{d["slug"]}-poster.jpg" src="/webb/{d["slug"]}-video.mp4"></video>')
     return f"""<!doctype html>
 <html lang="sv">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex, nofollow">
 <title>{html.escape(title)}</title>
 <style>{CSS}</style>
@@ -73,20 +79,23 @@ def page(d, data):
 <body>
 <main>
 <span class="brand">🔊 Uppläsaren</span>
-<h1>Så kan {g} startsida låta</h1>
+<h1>Så kan {g} webbplats låta</h1>
+{vid}
+<h2>Prova själv</h2>
 <p class="lead">Tryck på Lyssna. Ordet som läses markeras, och du kan trycka på ett ord för att hoppa dit.</p>
 <div class="player"><button class="play" id="play" type="button">▶ Lyssna</button><div class="bar"><i></i></div><span class="time" id="tm"></span></div>
 <audio id="aud" src="/webb/{d['slug']}.mp3" preload="metadata"></audio>
 <p class="text" id="txt">{html.escape(data['text'])}</p>
 <p class="src">Texten kommer från {html.escape(d['host'])} den {html.escape(d['hamtad'])}. Rösten är Uppläsarens svenska röst.</p>
-<h2>Så skulle det fungera på {html.escape(d['host'])}</h2>
+<h2>Så är tjänsten tänkt att fungera</h2>
+<p>Uppläsaren för webbplatser är under uppbyggnad. Det här är planen:</p>
 <ul>
-<li>Ni lägger in en rad kod på webbplatsen. Då får varje sida en Lyssna-knapp som den här.</li>
+<li>Ni lägger in en rad kod på webbplatsen. Då får varje sida en Lyssna-knapp.</li>
 <li>Ljudet görs i förväg och uppdateras när sidan ändras. Besökaren behöver inte ladda ner något.</li>
-<li>Knappen sätter inga kakor och samlar ingen statistik om besökarna.</li>
+<li>Knappen sätter inga kakor och spårar inte besökarna.</li>
 <li>Ni betalar ett fast pris per år, oavsett hur mycket knappen används.</li>
 </ul>
-<p>Vill ni prova knappen på hela {html.escape(d['host'])}? Skriv till oss så visar vi hur det kan se ut för {k}.</p>
+<p>Vi söker några kommuner som vill prova tjänsten som pilot. Skriv till oss om {k} vill vara med.</p>
 <div class="btns">{mail}<a class="btn" href="/">Om Uppläsaren</a></div>
 </main>
 <script type="application/json" id="data">{payload}</script>
@@ -108,6 +117,8 @@ def main(out):
             sys.exit(f"{d['slug']}: texten i demos.json har ändrats sedan ljudet gjordes. Kör build/mkdemo.py igen.")
         (out / f"{d['slug']}.html").write_text(page(d, data))
         shutil.copy(mp3, out / f"{d['slug']}.mp3"); n += 1
+        for extra in (f"{d['slug']}-video.mp4", f"{d['slug']}-poster.jpg"):
+            if (DEMOS / extra).exists(): shutil.copy(DEMOS / extra, out / extra)
     print(f'{n} demosidor')
 
 
