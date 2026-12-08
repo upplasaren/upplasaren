@@ -36,3 +36,5 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .lexrow span{flex:1}
 .welcome{background:#EFF6FF;border:2px solid #BFD3FE;border-radius:12px;padding:12px 14px;margin:12px 0}
 kbd{font:inherit;font-weight:600;background:#F1F5F9;border:1px solid #CBD5E1;border-radius:6px;padding:1px 6px}
+.w200{max-width:200px}.w220{max-width:220px}.w320{max-width:320px}.mt8{margin-top:8px}
+[hidden]{display:none !important}

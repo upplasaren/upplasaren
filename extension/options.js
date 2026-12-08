@@ -1,8 +1,15 @@
 let st = null, poll = 0;
+function voiceMsg(msg) { $('voiceMsg').hidden = !msg; $('voiceMsg').textContent = msg || ''; }
+// Provlyssning: fel (t.ex. att rösten inte kunde startas) visas i stället för att bara bli tyst
+async function preview(q) {
+  voiceMsg('');
+  const r = await off({cmd: 'preview', rate: Number($('rate').value), ...q});
+  if (!r || !r.ok) voiceMsg((r && r.error) || 'Det gick inte att provlyssna. Försök igen.');
+}
 async function renderVoices() {
   st = await off({cmd: 'status'});
   const box = $('voices'); box.innerHTML = '';
-  if (!st || !st.ok) { box.innerHTML = '<p class="muted">Röstmotorn startar…</p>'; clearTimeout(poll); poll = setTimeout(renderVoices, 800); return; }
+  if (!st || !st.ok) { box.innerHTML = '<p class="muted">Röstmotorn startar…</p>'; if (st && st.error) voiceMsg(st.error); clearTimeout(poll); poll = setTimeout(renderVoices, 1500); return; }
   const s = await settings(); const chosen = s.voice || st.voice;
   if (!st.catalog.length) box.innerHTML = '<p class="err">Röstlistan kunde inte hämtas. Kontrollera internet och ladda om sidan.</p>';
   let busy = false;
@@ -16,13 +23,13 @@ async function renderVoices() {
       busy = true; info.textContent = 'Hämtar… ' + Math.round(d.frac * 100) + ' %';
     } else if (have) {
       info.innerHTML = v.key === chosen ? '<span class="ok">✓ Vald röst</span>' : 'Hämtad';
-      const t = document.createElement('button'); t.className = 'small'; t.textContent = '▶ Provlyssna'; t.onclick = () => off({cmd: 'preview', key: v.key, rate: Number($('rate').value)});
+      const t = document.createElement('button'); t.className = 'small'; t.textContent = '▶ Provlyssna'; t.onclick = () => preview({key: v.key});
       btns.appendChild(t);
       if (v.key !== chosen) { const u = document.createElement('button'); u.className = 'small primary'; u.textContent = 'Använd'; u.onclick = async () => { await chrome.storage.local.set({voice: v.key}); renderVoices(); }; btns.appendChild(u); }
-      const del = document.createElement('button'); del.className = 'small'; del.textContent = 'Ta bort'; del.onclick = async () => { await off({cmd: 'delete', key: v.key}); renderVoices(); }; btns.appendChild(del);
+      const del = document.createElement('button'); del.className = 'small'; del.textContent = 'Ta bort'; del.onclick = async () => { voiceMsg(''); await off({cmd: 'delete', key: v.key}); renderVoices(); }; btns.appendChild(del);
     } else {
-      info.textContent = (d && d.error ? 'Fel: ' + d.error + ' · ' : '') + mb(v.size);
-      const g = document.createElement('button'); g.className = 'small'; g.textContent = 'Hämta'; g.onclick = async () => { await chrome.storage.local.set({voice: v.key}); await off({cmd: 'download', key: v.key}); renderVoices(); };
+      info.textContent = (d && d.error ? 'Gick inte att hämta (' + d.error + ') · ' : '') + mb(v.size);
+      const g = document.createElement('button'); g.className = 'small'; g.textContent = 'Hämta'; g.onclick = async () => { voiceMsg(''); await chrome.storage.local.set({voice: v.key}); await off({cmd: 'download', key: v.key}); renderVoices(); };
       btns.appendChild(g);
     }
     row.append(info, btns); box.appendChild(row);
@@ -31,9 +38,9 @@ async function renderVoices() {
 }
 
 // ---------- hastighet ----------
-$('rate').oninput = () => { $('rateVal').textContent = Number($('rate').value).toFixed(2) + '×'; };
-$('rate').onchange = () => chrome.storage.local.set({rate: Number($('rate').value)});
-$('tryRate').onclick = () => off({cmd: 'preview', rate: Number($('rate').value)});
+$('rate').oninput = () => { $('rateVal').textContent = fmtRate($('rate').value); };
+$('rate').onchange = () => bg({cmd: 'ctl', op: 'rate', value: Number($('rate').value)});
+$('tryRate').onclick = () => preview({});
 
 // ---------- uttalslista (samma format som Uppläsaren på webben) ----------
 const cleanLex = list => (Array.isArray(list) ? list : [])
@@ -48,13 +55,13 @@ function renderLex() {
     const r = document.createElement('div'); r.className = 'lexrow';
     const t = document.createElement('span'); t.textContent = e.word + ' → ' + e.say;
     const p = document.createElement('button'); p.className = 'small'; p.textContent = '▶'; p.setAttribute('aria-label', 'Lyssna på ' + e.word);
-    p.onclick = () => off({cmd: 'preview', text: e.word + '.', userLex: [e], rate: Number($('rate').value)});
+    p.onclick = () => preview({text: e.word + '.', userLex: [e]});
     const d = document.createElement('button'); d.className = 'small'; d.textContent = '✕ Ta bort';
     d.onclick = () => { lex.splice(i, 1); saveLex(); renderLex(); };
     r.append(t, p, d); box.appendChild(r);
   });
 }
-$('lexTry').onclick = () => { const w = $('lexWord').value.trim(), s = $('lexSay').value.trim(); if (w) off({cmd: 'preview', text: w + '.', userLex: s ? [{word: w, say: s}] : [], rate: Number($('rate').value)}); };
+$('lexTry').onclick = () => { const w = $('lexWord').value.trim(), s = $('lexSay').value.trim(); if (w) preview({text: w + '.', userLex: s ? [{word: w, say: s}] : []}); };
 $('lexAdd').onclick = () => {
   const w = $('lexWord').value.trim(), s = $('lexSay').value.trim(); if (!w || !s) return;
   lex = lex.filter(e => e.word.toLowerCase() !== w.toLowerCase()); lex.unshift({word: w, say: s}); lex = cleanLex(lex);
@@ -65,6 +72,7 @@ $('lexImport').onclick = () => $('lexFile').click();
 $('lexFile').onchange = async () => {
   const f = $('lexFile').files[0]; if (!f) return;
   try {
+    if (f.size > 2e6) throw new Error('för stor');
     const data = JSON.parse(await f.text()); const add = cleanLex(Array.isArray(data) ? data : data.ord);
     const map = new Map(lex.map(e => [e.word.toLowerCase(), e])); let n = 0, u = 0;
     add.forEach(e => { if (map.has(e.word.toLowerCase())) u++; else n++; map.set(e.word.toLowerCase(), e); });
@@ -81,7 +89,7 @@ $('keys').onclick = () => chrome.tabs.create({url: 'chrome://extensions/shortcut
 
 (async () => {
   const s = await settings();
-  $('rate').value = s.rate; $('rateVal').textContent = Number(s.rate).toFixed(2) + '×';
+  $('rate').value = s.rate; $('rateVal').textContent = fmtRate(s.rate);
   lex = cleanLex(s.userLex); renderLex();
   if (new URLSearchParams(location.search).has('valkommen')) {
     $('welcome').hidden = false;

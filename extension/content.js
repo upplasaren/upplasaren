@@ -1,8 +1,15 @@
 // Körs på webbsidan först när du ber om uppläsning. Plockar ut texten, markerar meningen och ordet som läses
 // och visar en liten spelare. Texten skickas bara till tilläggets egen röstmotor i webbläsaren.
+// Webbsidans egna skript kommer inte åt något här: skriptet körs i tilläggets egen värld och spelaren ligger i en stängd skuggrot.
 (() => {
-  if (window.__upplasaren) return;
-  window.__upplasaren = true;
+  // En äldre kopia (t.ex. efter att tillägget uppdaterats) städas bort och ersätts.
+  // (typeof-kontrollen: ett element på sidan med id="__upplasaren" syns annars som window.__upplasaren)
+  const old = window.__upplasaren;
+  if (old && typeof old.dispose === 'function') { try { old.dispose(); } catch (e) {} }
+  // en spelare som blivit kvar från en kopia som inte längre går att nå (tillägget har laddats om) tas också bort
+  try { document.querySelectorAll('#upplasaren-player').forEach(e => e.remove()); if (window.CSS && CSS.highlights) { CSS.highlights.delete('upplasaren-sent'); CSS.highlights.delete('upplasaren-word'); } } catch (e) {}
+  const Split = globalThis.UplSplit;
+  const life = new AbortController();
 
   const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'SVG', 'CANVAS', 'VIDEO', 'AUDIO', 'IFRAME', 'OBJECT', 'SELECT', 'OPTION', 'TEXTAREA', 'INPUT', 'MATH', 'HEAD']);
   const SKIP_PAGE = new Set(['NAV', 'HEADER', 'FOOTER', 'ASIDE', 'FORM', 'BUTTON', 'DIALOG', 'FIGCAPTION']);
@@ -34,7 +41,7 @@
         if (n.nodeType === 3) return (!range || range.intersectsNode(n)) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
         if (range && !range.intersectsNode(n)) return NodeFilter.FILTER_REJECT;
         if (n.tagName === 'BR') return NodeFilter.FILTER_ACCEPT;
-        if (SKIP.has(n.tagName.toUpperCase()) || n.id === 'upplasaren-player') return NodeFilter.FILTER_REJECT;
+        if (SKIP.has(n.tagName.toUpperCase()) || n === host) return NodeFilter.FILTER_REJECT;
         if (pageMode && n !== root) {
           if (SKIP_PAGE.has(n.tagName) || SKIP_ROLE.test(n.getAttribute('role') || '')) return NodeFilter.FILTER_REJECT;
           if (SKIP_NAME.test((n.id || '') + ' ' + (typeof n.className === 'string' ? n.className : ''))) return NodeFilter.FILTER_REJECT;
@@ -100,6 +107,10 @@
     if (mode !== 'page' && ae && (ae.tagName === 'TEXTAREA' || (ae.tagName === 'INPUT' && /^(text|search|)$/.test(ae.type))) && ae.selectionEnd > ae.selectionStart) {
       return {text: ae.value.slice(ae.selectionStart, ae.selectionEnd), segs: null};
     }
+    // markerat i en inbäddad ram på samma webbplats: läs texten utan markering (andra webbplatsers ramar går inte att nå härifrån)
+    if (mode !== 'page' && ae && ae.tagName === 'IFRAME') {
+      try { const fs = ae.contentWindow.getSelection(), t = fs && !fs.isCollapsed ? fs.toString() : ''; if (/[\p{L}\p{N}]/u.test(t)) return {text: t, segs: null}; } catch (e) {}
+    }
     const sel = getSelection();
     if (mode !== 'page' && sel && sel.rangeCount && !sel.isCollapsed && /\S/.test(sel.toString())) {
       let text = '', segs = [];
@@ -118,78 +129,128 @@
   }
 
   // ---------- spelaren ----------
+  const CSS_TEXT = `
+    .p{font:15px/1.3 "Segoe UI",system-ui,-apple-system,Arial,sans-serif;color:#1F2937;background:#fff;border:2px solid #2563EB;border-radius:14px;
+       box-shadow:0 8px 30px rgba(0,0,0,.22);padding:10px 12px;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;
+       min-width:min(300px,calc(100vw - 32px));max-width:calc(100vw - 32px);direction:ltr;text-align:left}
+    [hidden]{display:none !important}
+    .top{display:flex;align-items:center;gap:8px;justify-content:space-between}
+    .name{font-weight:700;color:#2563EB}
+    .st{color:#4B5563;font-size:14px;flex:1;min-width:0;overflow-wrap:anywhere}
+    .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+    button{font:inherit;font-size:15px;min-height:40px;min-width:40px;padding:6px 10px;border-radius:10px;border:2px solid #CBD5E1;background:#F8FAFC;color:#1F2937;cursor:pointer;margin:0}
+    button:hover{border-color:#2563EB}
+    button:focus-visible{outline:3px solid #93C5FD;outline-offset:1px}
+    .play{background:#2563EB;border-color:#2563EB;color:#fff;font-weight:600;min-width:110px}
+    .rate{min-width:52px;text-align:center;font-variant-numeric:tabular-nums}
+    .x{min-height:32px;min-width:32px;padding:2px 8px}
+    .bar{height:6px;background:#E5E7EB;border-radius:3px;overflow:hidden}
+    .bar>div{height:100%;width:0;background:#2563EB;transition:width .3s}`;
+  // Sidans egna stilar ska inte kunna flytta, dölja eller förvränga spelaren (även på sidor som skrivs från höger till vänster)
+  const HOST_STYLE = {all: 'initial', position: 'fixed', right: '16px', bottom: '16px', 'z-index': '2147483647', display: 'block', direction: 'ltr', 'unicode-bidi': 'isolate'};
+  const el = (tag, props, kids) => {
+    const e = document.createElement(tag);
+    for (const k in props || {}) { if (k === 'text') e.textContent = props[k]; else if (k === 'cls') e.className = props[k]; else e.setAttribute(k, props[k]); }
+    (kids || []).forEach(c => e.appendChild(c));
+    return e;
+  };
   let host = null, ui = null;
   function player() {
     if (host && host.isConnected) return ui;
-    host = document.createElement('div'); host.id = 'upplasaren-player';
-    host.style.cssText = 'all:initial;position:fixed;right:16px;bottom:16px;z-index:2147483647';
-    const sh = host.attachShadow({mode: 'open'});
-    sh.innerHTML = `<style>
-      :host{all:initial}
-      .p{font:15px/1.3 "Segoe UI",system-ui,-apple-system,Arial,sans-serif;color:#1F2937;background:#fff;border:2px solid #2563EB;border-radius:14px;
-         box-shadow:0 8px 30px rgba(0,0,0,.22);padding:10px 12px;display:flex;flex-direction:column;gap:8px;min-width:300px;max-width:calc(100vw - 32px)}
-      .top{display:flex;align-items:center;gap:8px;justify-content:space-between}
-      .name{font-weight:700;color:#2563EB}
-      .st{color:#4B5563;font-size:14px}
-      .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-      button{font:inherit;font-size:15px;min-height:40px;min-width:40px;padding:6px 10px;border-radius:10px;border:2px solid #CBD5E1;background:#F8FAFC;color:#1F2937;cursor:pointer}
-      button:hover{border-color:#2563EB}
-      button:focus-visible{outline:3px solid #93C5FD;outline-offset:1px}
-      .play{background:#2563EB;border-color:#2563EB;color:#fff;font-weight:600;min-width:110px}
-      .rate{min-width:52px;text-align:center;font-variant-numeric:tabular-nums}
-      .x{min-height:32px;min-width:32px;padding:2px 8px}
-      .bar{height:6px;background:#E5E7EB;border-radius:3px;overflow:hidden}
-      .bar>div{height:100%;width:0;background:#2563EB;transition:width .3s}
-    </style>
-    <div class="p" role="region" aria-label="Uppläsaren">
-      <div class="top"><span class="name">Uppläsaren</span><span class="st" aria-live="polite">Startar…</span><button class="x" data-a="stop" aria-label="Stäng">✕</button></div>
-      <div class="bar" hidden><div></div></div>
-      <div class="row">
-        <button data-a="prev" aria-label="Föregående mening">◀ Förra</button>
-        <button class="play" data-a="pause">❚❚ Paus</button>
-        <button data-a="next" aria-label="Nästa mening">Nästa ▶</button>
-        <button data-a="slower" aria-label="Långsammare">−</button><span class="rate">1.00×</span><button data-a="faster" aria-label="Snabbare">+</button>
-        <button data-a="stop">■ Stopp</button>
-      </div>
-    </div>`;
-    ui = {st: sh.querySelector('.st'), play: sh.querySelector('.play'), rate: sh.querySelector('.rate'), bar: sh.querySelector('.bar')};
-    sh.addEventListener('click', e => { const b = e.target.closest('button'); if (b) action(b.dataset.a); });
+    if (host) host.remove();
+    host = document.createElement('div'); host.id = 'upplasaren-player'; host.setAttribute('dir', 'ltr'); host.setAttribute('lang', 'sv'); host.setAttribute('translate', 'no');
+    for (const k in HOST_STYLE) host.style.setProperty(k, HOST_STYLE[k], 'important');
+    // Stängd skuggrot: sidans skript kan varken läsa spelaren eller trycka på dess knappar. Inget innerHTML och ingen <style>,
+    // så det fungerar också på sidor med sträng CSP eller Trusted Types.
+    const sh = host.attachShadow({mode: 'closed'});
+    try { const sheet = new CSSStyleSheet(); sheet.replaceSync(CSS_TEXT); sh.adoptedStyleSheets = [sheet]; }
+    catch (e) { const st0 = document.createElement('style'); st0.textContent = CSS_TEXT; sh.appendChild(st0); }   // äldre Chrome
+    const btn = (a, text, label, cls) => el('button', Object.assign({type: 'button', 'data-a': a, text}, label ? {'aria-label': label} : {}, cls ? {cls} : {}));
+    const st = el('span', {cls: 'st', 'aria-live': 'polite', text: 'Startar…'});
+    const bar = el('div', {cls: 'bar', hidden: ''}, [el('div')]);
+    const play = btn('pause', '❚❚ Paus', null, 'play');
+    const rate = el('span', {cls: 'rate', text: fmtRate(state.rate)});
+    const row = el('div', {cls: 'row'}, [btn('prev', '◀ Förra', 'Föregående mening'), play, btn('next', 'Nästa ▶', 'Nästa mening'),
+      btn('slower', '−', 'Långsammare'), rate, btn('faster', '+', 'Snabbare'), btn('stop', '■ Stopp')]);
+    sh.appendChild(el('div', {cls: 'p', role: 'region', 'aria-label': 'Uppläsaren'}, [
+      el('div', {cls: 'top'}, [el('span', {cls: 'name', text: 'Uppläsaren'}), st, btn('stop', '✕', 'Stäng', 'x')]), bar, row]));
+    ui = {st, play, rate, bar, row};
+    // bara riktiga klick från användaren räknas, inte sådana som ett skript på sidan hittat på
+    sh.addEventListener('click', e => { if (!e.isTrusted) return; const b = e.target.closest && e.target.closest('button'); if (b) action(b.dataset.a); });
     document.documentElement.appendChild(host);
-    chrome.storage.local.get('rate').then(s => { state.rate = Number(s.rate) || 1; ui.rate.textContent = state.rate.toFixed(2) + '×'; });
     return ui;
   }
-  function toast(msg) {
-    const u = player(); u.st.textContent = msg; u.play.disabled = true;
-    clearTimeout(toast.t); toast.t = setTimeout(cleanup, 6000);
+  const fmtRate = r => r.toFixed(2).replace('.', ',') + '×';
+  // Ett meddelande utan uppläsning (t.ex. "Markera texten först"): bara texten och stängknappen, försvinner av sig självt
+  function message(msg, ms) {
+    const u = player(); u.st.textContent = msg; u.row.hidden = true; u.bar.hidden = true;
+    clearTimeout(state.closeT); state.closeT = setTimeout(cleanup, ms || 7000);
+  }
+  function fatal(msg) {
+    cancelAnimationFrame(state.raf); clearTimeout(state.watchT); hl('upplasaren-word', null); hl('upplasaren-sent', null);
+    state.model = null; state.out = null; state.sents = [];
+    message(msg, 10000);
   }
 
   // ---------- uppläsning ----------
-  const state = {model: null, sents: [], cur: -1, paused: false, rate: 1, t0: 0, pausedAt: 0, pausedFor: 0, dur: 0, words: null, raf: 0};
-  const send = m => chrome.runtime.sendMessage({to: 'bg', ...m}).catch(() => ({ok: false}));
-  function action(a) {
-    if (a === 'stop') { send({cmd: 'ctl', op: 'stop'}); cleanup(); }
-    else if (a === 'pause') send({cmd: 'ctl', op: state.paused ? 'resume' : 'pause'});
-    else if (a === 'prev' || a === 'next') send({cmd: 'ctl', op: a});
+  const state = {model: null, sents: [], out: null, cur: -1, paused: false, rate: 1, t0: 0, pausedAt: 0, pausedFor: 0, dur: 0, words: null, raf: 0, wordIdx: -1, started: 0, closeT: 0, watchT: 0, rateT: 0, flashT: 0};
+  const alive = () => { try { return !!chrome.runtime.id; } catch (e) { return false; } };
+  // Till bakgrunden. Om tillägget har uppdaterats eller stängts av medan sidan var öppen går det inte längre: städa då bort spelaren.
+  async function send(m) {
+    try { return (await chrome.runtime.sendMessage({to: 'bg', ...m})) || {ok: false}; }
+    catch (e) { if (!alive()) dispose(); return {ok: false, dead: true}; }
+  }
+  const status = (i, n) => 'Mening ' + (i + 1) + ' av ' + n;
+  // Svaret på ett kommando: om röstmotorn har startats om (och glömt texten) skickas texten dit igen och läsningen fortsätter
+  function settle(r, op) {
+    if (!state.model || !r || r.ok || r.dead) return;
+    if (r.lost) {
+      if (!state.out) { fatal('Uppläsningen avbröts. Starta den igen.'); return; }
+      let start = Math.max(0, state.cur) + (op === 'next' ? 1 : op === 'prev' ? -1 : 0);
+      start = Math.max(0, Math.min(state.out.length - 1, start));
+      const paused = op === 'pause' ? true : op === 'resume' ? false : (op === 'rate' || op === 'ping') ? state.paused : false;
+      const model = state.model;
+      send({cmd: 'speak', sentences: state.out, start, paused}).then(r2 => { if (!r2.ok && !r2.dead && state.model === model) fatal(r2.error || 'Röstmotorn kunde inte startas. Försök igen.'); });
+    } else if (r.gone && Date.now() - state.started > 3000) cleanup();     // bakgrunden läser inte längre här
+    else if (r.error) fatal(r.error);
+  }
+  // Vakthund: om inget hörs av från röstmotorn långt efter att meningen borde vara slut, fråga om den lever
+  function watch(ms) {
+    clearTimeout(state.watchT);
+    state.watchT = setTimeout(async () => {
+      if (!state.model || state.paused) return;
+      const r = await send({cmd: 'ctl', op: 'ping'});
+      if (r.ok) watch(15000); else settle(r, 'ping');
+    }, ms);
+  }
+  async function action(a) {
+    if (a === 'stop') { cleanup(); send({cmd: 'ctl', op: 'stop'}); return; }
+    if (!state.model) return;
+    if (a === 'pause') { const op = state.paused ? 'resume' : 'pause'; settle(await send({cmd: 'ctl', op}), op); }
+    else if (a === 'prev' || a === 'next') settle(await send({cmd: 'ctl', op: a}), a);
     else if (a === 'slower' || a === 'faster') {
       state.rate = Math.round(Math.min(1.6, Math.max(0.6, state.rate + (a === 'faster' ? 0.1 : -0.1))) * 100) / 100;
-      ui.rate.textContent = state.rate.toFixed(2) + '×';
-      clearTimeout(action.t); action.t = setTimeout(() => send({cmd: 'ctl', op: 'rate', value: state.rate}), 350);   // vänta tills hon slutat klicka
+      if (ui) ui.rate.textContent = fmtRate(state.rate);
+      clearTimeout(state.rateT); state.rateT = setTimeout(async () => settle(await send({cmd: 'ctl', op: 'rate', value: state.rate}), 'rate'), 350);   // vänta tills hon slutat klicka
     }
   }
   function cleanup() {
     cancelAnimationFrame(state.raf);
-    if (window.CSS && CSS.highlights) { CSS.highlights.delete('upplasaren-sent'); CSS.highlights.delete('upplasaren-word'); }
+    ['closeT', 'watchT', 'rateT', 'flashT'].forEach(k => clearTimeout(state[k]));
+    hl('upplasaren-sent', null); hl('upplasaren-word', null);
     if (host) host.remove(); host = null; ui = null;
-    state.model = null; state.sents = []; state.cur = -1; state.paused = false;
+    state.model = null; state.sents = []; state.out = null; state.cur = -1; state.paused = false; state.words = null;
   }
-  function hl(name, range) {
-    if (!(window.CSS && CSS.highlights && window.Highlight)) return;
-    if (range) CSS.highlights.set(name, new Highlight(range)); else CSS.highlights.delete(name);
+  function hl(name, range, priority) {
+    try {
+      if (!(window.CSS && CSS.highlights && window.Highlight)) return;
+      if (range) { const h = new Highlight(range); h.priority = priority || 0; CSS.highlights.set(name, h); } else CSS.highlights.delete(name);
+    } catch (e) {}
   }
   // Låt sidan rulla med, men inte om hon själv rullar
   let userScrollUntil = 0;
-  ['wheel', 'touchmove'].forEach(t => addEventListener(t, () => { userScrollUntil = Date.now() + 4000; }, {passive: true, capture: true}));
-  addEventListener('keydown', e => { if (/^(PageUp|PageDown|ArrowUp|ArrowDown|Home|End| )$/.test(e.key)) userScrollUntil = Date.now() + 4000; }, true);
+  ['wheel', 'touchmove'].forEach(t => addEventListener(t, () => { userScrollUntil = Date.now() + 4000; }, {passive: true, capture: true, signal: life.signal}));
+  addEventListener('keydown', e => { if (/^(PageUp|PageDown|ArrowUp|ArrowDown|Home|End| )$/.test(e.key)) userScrollUntil = Date.now() + 4000; }, {capture: true, signal: life.signal});
   function follow(range) {
     if (!range || Date.now() < userScrollUntil) return;
     const r = range.getBoundingClientRect(); if (!r.width && !r.height) return;
@@ -200,7 +261,7 @@
     window.scrollBy({top: r.top - innerHeight * 0.3, behavior: 'smooth'});
     setTimeout(() => {   // texten ligger i en egen rullruta: rulla den i stället
       const r2 = range.getBoundingClientRect();
-      if (Math.abs(r2.top - before) < 2 && (r2.top < 40 || r2.bottom > bottom) && el) el.scrollIntoView({block: 'center', behavior: 'smooth'});
+      if (Math.abs(r2.top - before) < 2 && (r2.top < 40 || r2.bottom > bottom) && el && el.isConnected) el.scrollIntoView({block: 'center', behavior: 'smooth'});
     }, 450);
   }
   function words(i) {
@@ -216,41 +277,69 @@
     const f = state.dur ? Math.min(1, el / state.dur) : 0;
     let k = 0; while (k + 1 < state.words.length && state.words[k + 1].from <= f) k++;
     const wd = state.words[k];
-    if (wd && state.wordIdx !== k) { state.wordIdx = k; hl('upplasaren-word', rangeFor(state.model, wd.p, wd.end)); }
-    if (f < 1) state.raf = requestAnimationFrame(tick);
+    if (wd && state.wordIdx !== k) { state.wordIdx = k; hl('upplasaren-word', rangeFor(state.model, wd.p, wd.end), 1); }
+    if (f < 1 && !state.paused) state.raf = requestAnimationFrame(tick);
+  }
+  function begin(model, rate) {
+    cleanup();
+    state.model = model; state.started = Date.now(); state.rate = Math.min(1.6, Math.max(0.6, Number(rate) || 1));
+    const u = player(); u.st.textContent = 'Startar rösten…'; u.row.hidden = false; u.play.textContent = '❚❚ Paus';
   }
 
-  chrome.runtime.onMessage.addListener((m, sender, reply) => {
-    if (!m || m.to) return;   // bara meddelanden från bakgrunden (de saknar "to")
+  function onMessage(m, sender, reply) {
+    if (!m || m.to || typeof m.ev !== 'string') return;
+    if (!sender || sender.id !== chrome.runtime.id || sender.tab) return;   // bara från tilläggets bakgrund, aldrig från en annan flik
+    if (m.ev === 'ping') { reply({ok: true}); return; }
     if (m.ev === 'start') {
-      clearTimeout(toast.t);
-      const model = buildModel(m.mode);
+      let model = null;
+      try { model = buildModel(m.mode); } catch (e) {}
       if (!model) {
-        toast(m.mode === 'selection' ? 'Markera texten du vill höra först.' : 'Hittade ingen text att läsa på sidan.');
+        const msg = m.mode === 'selection' ? 'Markera texten du vill höra först.' : 'Hittade ingen text att läsa på sidan.';
+        if (!m.quiet) {
+          if (state.model && ui) {      // något läses redan: visa meddelandet en stund och fortsätt läsa
+            const u = ui, back = state.cur >= 0 ? status(state.cur, state.out ? state.out.length : state.n || 0) : '';
+            u.st.textContent = msg; clearTimeout(state.flashT); state.flashT = setTimeout(() => { if (ui === u && u.st.textContent === msg) u.st.textContent = back; }, 4000);
+          } else message(msg);
+        }
         reply({ok: false, error: 'Hittade ingen text att läsa.'}); return;
       }
-      cleanup();
-      state.model = model; state.sents = UplSplit.sentences(model.text);
-      const u = player(); u.st.textContent = 'Startar rösten…'; u.play.disabled = false; u.play.textContent = '❚❚ Paus';
-      getSelection().removeAllRanges();   // annars syns sidans markering över Uppläsarens
-      send({cmd: 'speak', sentences: state.sents.map(s => model.text.slice(s.p, s.end).replace(/\s+/g, ' ').trim()), start: 0});
+      begin(model, m.rate);
+      state.sents = Split.sentences(model.text);
+      state.out = state.sents.map(s => model.text.slice(s.p, s.end).replace(/\s+/g, ' ').trim());
+      try { getSelection().removeAllRanges(); } catch (e) {}   // annars syns sidans markering över Uppläsarens
+      send({cmd: 'speak', sentences: state.out, start: 0}).then(r => { if (!r.ok && !r.dead && state.model === model) fatal(r.error || 'Röstmotorn kunde inte startas. Försök igen.'); });
       reply({ok: true}); return;
     }
+    if (m.ev === 'plain') {             // bakgrunden läser en text som sidan inte kommer åt: visa bara spelaren
+      begin({text: '', segs: null}, m.rate); reply({ok: true}); return;
+    }
+    if (m.ev === 'error' && m.fatal) { fatal(m.message || 'Något gick fel. Försök igen.'); reply({ok: true}); return; }
     if (!state.model) { reply({ok: true}); return; }
     const u = player();
-    if (m.ev === 'prep') { u.bar.hidden = false; u.bar.firstElementChild.style.width = Math.round(m.frac * 100) + '%'; u.st.textContent = 'Hämtar rösten (bara första gången)… ' + Math.round(m.frac * 100) + ' %'; }
+    if (m.ev === 'prep') { const pc = Math.round(Math.min(1, Math.max(0, Number(m.frac) || 0)) * 100); u.bar.hidden = false; u.bar.firstElementChild.style.width = pc + '%'; u.st.textContent = 'Hämtar rösten (bara första gången)… ' + pc + ' %'; }
     else if (m.ev === 'sent') {
       u.bar.hidden = true;
-      state.cur = m.i; state.dur = m.dur; state.t0 = performance.now(); state.pausedFor = 0; state.pausedAt = state.t0; state.paused = !!m.paused; state.wordIdx = -1;
+      state.cur = m.i; state.n = m.n; state.dur = m.dur; state.t0 = performance.now(); state.pausedFor = 0; state.pausedAt = state.t0; state.paused = !!m.paused; state.wordIdx = -1;
       const s = state.sents[m.i], r = s && rangeFor(state.model, s.p, s.end);
       hl('upplasaren-sent', r); hl('upplasaren-word', null);
-      state.words = s ? words(m.i) : null; cancelAnimationFrame(state.raf); state.raf = requestAnimationFrame(tick);
+      state.words = s && state.model.segs ? words(m.i) : null; cancelAnimationFrame(state.raf); state.raf = requestAnimationFrame(tick);
       follow(r);
-      u.st.textContent = 'Mening ' + (m.i + 1) + ' av ' + m.n; u.play.textContent = state.paused ? '▶ Fortsätt' : '❚❚ Paus';
-    } else if (m.ev === 'paused') { state.paused = true; state.pausedAt = performance.now(); u.play.textContent = '▶ Fortsätt'; }
-    else if (m.ev === 'resumed') { if (state.paused) state.pausedFor += performance.now() - state.pausedAt; state.paused = false; u.play.textContent = '❚❚ Paus'; cancelAnimationFrame(state.raf); state.raf = requestAnimationFrame(tick); }
-    else if (m.ev === 'error') { u.st.textContent = m.message || 'Något gick fel'; if (m.fatal) { u.play.disabled = true; setTimeout(cleanup, 8000); } }
+      u.st.textContent = status(m.i, m.n); u.play.textContent = state.paused ? '▶ Fortsätt' : '❚❚ Paus';
+      if (!state.paused) watch((Number(m.dur) || 0) * 1000 + 12000);
+    } else if (m.ev === 'pos') { state.cur = m.i; cancelAnimationFrame(state.raf); hl('upplasaren-word', null); u.st.textContent = status(m.i, m.n); watch(15000); }
+    else if (m.ev === 'rate') { state.rate = Math.min(1.6, Math.max(0.6, Number(m.value) || 1)); u.rate.textContent = fmtRate(state.rate); }
+    else if (m.ev === 'paused') { state.paused = true; state.pausedAt = performance.now(); u.play.textContent = '▶ Fortsätt'; clearTimeout(state.watchT); }
+    else if (m.ev === 'resumed') { if (state.paused) state.pausedFor += performance.now() - state.pausedAt; state.paused = false; u.play.textContent = '❚❚ Paus'; cancelAnimationFrame(state.raf); state.raf = requestAnimationFrame(tick); watch((Number(state.dur) || 0) * 1000 + 12000); }
+    else if (m.ev === 'error') { u.st.textContent = m.message || 'Något gick fel'; }
     else if (m.ev === 'done') cleanup();
     reply({ok: true});
-  });
+  }
+  chrome.runtime.onMessage.addListener(onMessage);
+  function dispose() {
+    cleanup(); life.abort();
+    try { chrome.runtime.onMessage.removeListener(onMessage); } catch (e) {}
+    if (window.__upplasaren === me) { try { delete window.__upplasaren; } catch (e) {} }
+  }
+  const me = {dispose};
+  window.__upplasaren = me;
 })();

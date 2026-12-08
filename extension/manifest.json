@@ -14,6 +14,6 @@
     "read-selection": {"suggested_key": {"default": "Alt+Shift+L"}, "description": "Läs upp markerad text (eller sidan)"},
     "stop": {"suggested_key": {"default": "Alt+Shift+S"}, "description": "Stoppa uppläsningen"}
   },
-  "content_security_policy": {"extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self' https://upplasaren.pages.dev"},
+  "content_security_policy": {"extension_pages": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://upplasaren.pages.dev; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"},
   "minimum_chrome_version": "116"
 }
