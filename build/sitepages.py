@@ -137,7 +137,7 @@ PAGES = {
 </ul>
 {faq_html(DYS_FAQ)}<h2>För lärare och skolor</h2>
 <p>Som lärare kan du få elevtexter upplästa utan att texterna lämnar datorn. Inga elevtexter skickas till oss.</p>
-<p>Vill ni använda Uppläsaren på hela skolan? Vi tar fram en skollicens. Med den ska Uppläsaren vara förinstallerad på skolans datorer. Skolan ska också få en gemensam uttalslista för elevnamn. Skriv till {CFG.get('contactEmail')} om ni vill veta mer. Ni kan också trycka på För skolor i Uppläsaren.</p>""",
+<p>Vill ni använda Uppläsaren på hela skolan? Vi tar fram en skollicens. Med den ska Uppläsaren vara förinstallerad på skolans datorer. Skolan ska också få en gemensam uttalslista för elevnamn. Skriv till <!--email_off-->{CFG.get('contactEmail')}<!--/email_off--> om ni vill veta mer. Ni kan också trycka på För skolor i Uppläsaren.</p>""",
     faq=DYS_FAQ,
     btns=[('Läs upp text nu', '/'), ('Text till tal på svenska', '/text-till-tal'), ('Integritetspolicy', '/integritet')]),
 }
