@@ -50,6 +50,10 @@ p,li{margin:8px 0}
 .btn{display:inline-block;padding:11px 18px;border-radius:10px;border:2px solid #CBD5E1;background:#F8FAFC;color:#1F2937;text-decoration:none;font-weight:600}
 .btn.primary{background:#2563EB;border-color:#2563EB;color:#fff}
 .muted{color:#4B5563;font-size:15px}
+.brand{display:inline-flex;align-items:center;gap:8px;font-size:20px;color:#1F2937}
+.brand svg{width:22px;height:22px;fill:none;stroke:#2563EB;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.shot{display:block;width:100%;height:auto;border-radius:12px;border:1px solid #E7E2D6;margin:18px 0 6px}
+.shotcap{font-size:15px;color:#4B5563;margin:0 0 10px}
 @media (max-width:600px){main{margin:0;border-radius:0;padding:20px 18px 30px}h1{font-size:27px}}"""
 
 REDIRECT = "<script>(function(){var h=location.hostname;if(h==='www.upplasaren.se'||h==='xn--upplsaren-y2a.se'||h==='www.xn--upplsaren-y2a.se')location.replace('https://upplasaren.se'+location.pathname+location.search+location.hash);})();</script>"
@@ -61,6 +65,8 @@ def page(path, title, desc, h1, body, faq=None, btns=()):
     graph = [ORG, APP, web]
     if faq:
         graph.append({'@type': 'FAQPage', '@id': url + '#faq', 'isPartOf': {'@id': url + '#page'}, 'mainEntity': [{'@type': 'Question', 'name': q, 'acceptedAnswer': {'@type': 'Answer', 'text': a}} for q, a in faq]})
+    i = body.find('</p>') + 4   # skärmbild av verktyget direkt efter ingressen
+    body = body[:i] + '\n<img class="shot" src="/img/upplasaren.jpg" width="1200" height="351" alt="Uppläsaren läser upp en text. Ordet som läses är markerat i gult och meningen i blått.">\n<p class="shotcap">Så ser Uppläsaren ut när den läser upp.</p>' + body[i:]
     b = ''.join(f'<a class="btn{" primary" if i == 0 else ""}" href="{h}">{html.escape(t)}</a>' for i, (t, h) in enumerate(btns))
     return f"""<!doctype html>
 <html lang="sv">
@@ -68,7 +74,7 @@ def page(path, title, desc, h1, body, faq=None, btns=()):
 <meta charset="utf-8">
 {REDIRECT}
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <title>{html.escape(title)}</title>
 <meta name="description" content="{html.escape(desc)}">
 <link rel="canonical" href="{url}">
@@ -82,11 +88,11 @@ def page(path, title, desc, h1, body, faq=None, btns=()):
 </head>
 <body>
 <main>
-<div class="top"><span class="brand">🔊 Uppläsaren</span><a class="btn primary" href="/">Öppna Uppläsaren</a></div>
+<div class="top"><span class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>Uppläsaren</span><a class="btn primary" href="/">Öppna Uppläsaren</a></div>
 <h1>{html.escape(h1)}</h1>
 {body}
 <div class="btns">{b}</div>
-<p class="muted">Uppläsaren är gratis. Priset gäller den {PRICE_DATE}. Sidan uppdaterades den {TODAY_SV}.</p>
+<p class="muted">Uppläsaren är gratis. Sidan uppdaterades den {TODAY_SV}.</p>
 </main>
 </body>
 </html>

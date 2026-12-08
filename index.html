@@ -29,8 +29,13 @@
   body{background:var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column}
   header{display:flex;align-items:center;gap:14px;padding:12px 20px 4px;flex-wrap:wrap}
   h1{font-size:22px;margin:0}
-  .badge{font-size:13px;color:#047857;background:#E7F6EF;border:1px solid #B7E4CF;padding:4px 10px;border-radius:999px}
-  #status{margin-left:auto;font-size:14px;color:var(--muted)}
+  .badge{font-size:14px;color:#065F46;background:#E7F6EF;border:1px solid #A7DCC4;padding:6px 12px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;font-weight:600}
+  button.badge:hover{border-color:#047857}
+  .ic{width:1.15em;height:1.15em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  button,a.linkBtn{display:inline-flex;align-items:center;gap:.45em}
+  h1 .ic{color:var(--accent);width:1em;height:1em}
+  h1{display:inline-flex;align-items:center;gap:8px}
+  #status{margin-left:auto;font-size:15px;color:var(--muted)}
   .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 20px}
   button,select{font:inherit;font-size:16px;border-radius:10px;border:1px solid #D6D3CB;background:var(--panel);color:var(--ink);padding:9px 14px;cursor:pointer}
   button:hover{border-color:#A8A29E}
@@ -47,7 +52,16 @@
   .note button{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
   .bar{flex-basis:100%;height:10px;background:#DBE4FF;border-radius:999px;overflow:hidden}
   .bar>div{height:100%;width:0;background:var(--accent);transition:width .2s}
-  main{flex:1;min-height:0;padding:4px 20px 12px;display:flex}
+  main{flex:1;min-height:0;padding:4px 20px 12px;display:flex;position:relative}
+  .start{position:absolute;inset:4px 20px 12px;display:flex;align-items:center;justify-content:center;pointer-events:none;padding:16px}
+  .startCard{pointer-events:auto;text-align:center;max-width:560px}
+  .startCard h2{font-size:28px;margin:0 0 8px;line-height:1.25}
+  .startCard p{font-size:18px;margin:0 0 18px;color:var(--ink)}
+  .startBtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  .startBtns button{font-size:17px;padding:12px 18px}
+  .startCard .hint{font-size:15px;color:var(--muted);margin:16px 0 0}
+  body:not(.hasText) #edit,body:not(.hasText) #clear,body:not(.hasText) #mp3Btn{display:none!important}
+  @media (min-width:761px){#clear{margin-left:auto}}
   .sheet{flex:1;overflow:auto;background:var(--panel);border:1px solid #E7E2D6;border-radius:14px;padding:24px 28px}
   textarea.sheet{resize:none;width:100%}
   textarea.sheet,#reader{font-family:var(--font);font-size:var(--fs);line-height:var(--lh,1.8);letter-spacing:var(--ls,.02em);word-spacing:var(--wsp,.08em)}
@@ -84,7 +98,7 @@
   main.drop .sheet{outline:3px dashed var(--accent);outline-offset:-8px}
   [hidden]{display:none!important}
   details{margin:0 20px 14px;font-size:15px}
-  summary{cursor:pointer;color:var(--muted);padding:4px 0}
+  summary{cursor:pointer;color:var(--ink);padding:4px 0;font-size:16px}
   details ul{line-height:1.7;margin:6px 0 0;padding-left:22px}
   #moreBtn,.mobileOnly{display:none}
   /* ---------- mobil: textrutan får skärmen, knapparna samlas i en list längst ner ---------- */
@@ -93,7 +107,13 @@
     html{scroll-padding-bottom:calc(78px + env(safe-area-inset-bottom))}   /* fält som får fokus rullas inte in under knapplisten */
     header{padding:10px 14px 2px;gap:8px}
     h1{font-size:19px}
-    .badge .long,header .hbtn,details{display:none}
+    header .hbtn,details{display:none}
+    .badge{font-size:13px;padding:5px 10px}
+    .start{inset:2px 10px calc(78px + env(safe-area-inset-bottom))}
+    .startCard h2{font-size:23px}
+    .startCard p{font-size:16px;margin-bottom:14px}
+    .startBtns{flex-direction:column;align-items:stretch}
+    .startCard .hint{display:none}
     #status{flex-basis:100%;order:5;margin-left:0;font-size:13px;min-height:18px;color:#4B5563}
     .note,.lex{margin:0 10px 8px}
     main{padding:2px 10px calc(78px + env(safe-area-inset-bottom));min-height:max(40vh,calc(230px + env(safe-area-inset-bottom)))}
@@ -102,7 +122,7 @@
       background:var(--bg);border-top:1px solid #E7E2D6;box-shadow:0 -4px 16px rgba(31,41,55,.08);gap:8px;flex-wrap:nowrap}
     body:not(.more) .toolbar>*:not(#play):not(#stop):not(#moreBtn){display:none}
     #play{flex:1;min-width:0;padding:12px 10px;font-size:17px;white-space:nowrap}
-    #stop,#moreBtn{display:block;padding:12px 12px;font-size:16px;white-space:nowrap}
+    #stop,#moreBtn{display:inline-flex;padding:12px 12px;font-size:16px;white-space:nowrap}
     .rateGrp input[type=range]{flex:1}
     #rateVal{min-width:38px;font-size:14px}
     body.more .toolbar{flex-wrap:wrap;max-height:78vh;max-height:calc(100dvh - 56px);overflow:auto;overscroll-behavior:contain}
@@ -138,74 +158,75 @@
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor" stroke="none"/></symbol><symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="4.5" width="4" height="15" rx="1" fill="currentColor" stroke="none"/><rect x="13.5" y="4.5" width="4" height="15" rx="1" fill="currentColor" stroke="none"/></symbol><symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor" stroke="none"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol><symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></symbol><symbol id="i-book" viewBox="0 0 24 24"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></symbol><symbol id="i-speech" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></symbol><symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol><symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 21V9M7 14l5-5 5 5M5 3h14"/></symbol><symbol id="i-school" viewBox="0 0 24 24"><path d="M22 10 12 5 2 10l10 5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="11" width="15" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol><symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol><symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3 16 16 3l5 5L8 21z"/><path d="M7 12l2 2M10 9l2 2M13 6l2 2"/></symbol><symbol id="i-width" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M3 12h18"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol><symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol><symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></symbol></defs></svg>
 <header>
-  <h1>🔊 Uppläsaren</h1>
-  <span class="badge" title="Texten bearbetas bara i den här webbläsaren. Sidan får bara hämta röstmodeller.">🔒 Lokalt<span class="long">: texten lämnar aldrig datorn</span></span>
+  <h1><svg class="ic" aria-hidden="true"><use href="#i-volume"/></svg>Uppläsaren</h1>
+  <button class="badge" id="privBtn" aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg>Texten lämnar aldrig datorn – så vet du</button>
   <span id="status" role="status" aria-live="polite">Startar…</span>
-  <button id="schoolBtn" class="hbtn">🏫 För skolor</button>
-  <button id="aboutBtn" class="hbtn">ℹ️ Om och källor</button>
+  <button id="schoolBtn" class="hbtn"><svg class="ic" aria-hidden="true"><use href="#i-school"/></svg>För skolor</button>
+  <button id="aboutBtn" class="hbtn"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>Om och källor</button>
 </header>
 <div class="toolbar" id="tb">
-  <button id="play" title="Ctrl+Enter" disabled>▶ Läs upp</button>
-  <button id="stop" title="Esc">⏹ Stopp</button>
-  <button id="moreBtn" aria-expanded="false" aria-controls="tb">☰ Mer</button>
+  <button id="play" title="Ctrl+Enter" disabled><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Läs upp</span></button>
+  <button id="stop" title="Esc"><svg class="ic" aria-hidden="true"><use href="#i-stop"/></svg>Stopp</button>
+  <button id="moreBtn" aria-expanded="false" aria-controls="tb"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg>Mer</button>
   <div class="group rateGrp"><label for="rate">Hastighet</label>
     <input type="range" id="rate" min="0.6" max="1.6" step="0.05" value="1"><span id="rateVal">1.00×</span></div>
   <div class="group"><label for="voice">Röst</label><select id="voice"></select></div>
+  <button id="openBtn" title="Word, PDF eller textfil – eller dra filen hit"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg>Öppna fil</button>
+  <button id="lookBtn" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg>Läsläge</button>
+  <button id="lexBtn" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-speech"/></svg>Uttal</button>
   <div class="group"><button id="smaller" title="Mindre text">A−</button><button id="bigger" title="Större text">A+</button>
-    <button id="font">Typsnitt</button></div>
-  <button id="edit">✎ Redigera text</button>
-  <button id="clear">🗑 Rensa</button>
-  <button id="lexBtn" aria-expanded="false">📖 Uttal</button>
-  <button id="openBtn" title="Word, PDF eller textfil – eller dra filen hit">📂 Öppna fil</button>
-  <button id="mp3Btn" title="Spara hela texten som ljudfil">💾 Spara som ljud</button>
-  <button id="lookBtn" aria-expanded="false">🎨 Läsläge</button>
-  <button class="mobileOnly" id="schoolBtn2">🏫 För skolor</button>
-  <button class="mobileOnly" id="aboutBtn2">ℹ️ Om och källor</button>
+    <button id="font" title="Byt till nästa typsnitt">Typsnitt</button></div>
+  <button id="edit"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg>Redigera text</button>
+  <button id="mp3Btn" title="Spara hela texten som ljudfil"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Spara som ljud</button>
+  <button id="clear"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg>Rensa</button>
+  <button class="mobileOnly" id="schoolBtn2"><svg class="ic" aria-hidden="true"><use href="#i-school"/></svg>För skolor</button>
+  <button class="mobileOnly" id="aboutBtn2"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>Om och källor</button>
   <input type="file" id="fileIn" accept=".docx,.odt,.pdf,.txt,.md,.rtf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text" hidden>
 </div>
 <div id="look" class="lex" hidden>
-  <div class="lexHead"><b>Läsläge</b><button class="mobileOnly panelClose" data-btn="lookBtn">✕ Stäng</button><span class="muted">Välj bakgrundsfärg och slå på läslinjalen. Inställningarna sparas i webbläsaren.</span></div>
+  <div class="lexHead"><b>Läsläge</b><button class="mobileOnly panelClose" data-btn="lookBtn"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>Stäng</button><span class="muted">Välj bakgrundsfärg och slå på läslinjalen. Inställningarna sparas i webbläsaren.</span></div>
   <div class="lexRow" id="themes"></div>
   <div class="lexRow">
-    <button id="rulerBtn" aria-pressed="false">📏 Läslinjal: av</button>
+    <button id="rulerBtn" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-ruler"/></svg>Läslinjal: av</button>
     <span class="muted">Linjalen följer raden som läses<span class="deskOnly">, eller musen när inget läses</span>.</span>
   </div>
   <div class="lexRow">
     <b>Mellanrum</b>
     <span id="spacing"></span>
-    <button id="narrowBtn" aria-pressed="false">↔ Kortare rader: av</button>
+    <button id="narrowBtn" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-width"/></svg>Kortare rader: av</button>
   </div>
   <div class="lexRow"><span class="muted">Mer luft mellan bokstäver, ord och rader gör texten lättare att läsa för många med dyslexi. Kortare rader gör det lättare att hitta nästa rad.</span></div>
 </div>
 <div id="lex" class="lex" hidden>
   <div class="lexHead">
-    <b>Egen uttalslista</b><button class="mobileOnly panelClose" data-btn="lexBtn">✕ Stäng</button>
-    <span class="muted">Skriv ordet och hur det ska låta. Tryck 🔊 för att höra. Listan sparas bara i den här webbläsaren.</span>
+    <b>Egen uttalslista</b><button class="mobileOnly panelClose" data-btn="lexBtn"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>Stäng</button>
+    <span class="muted">Skriv ordet och hur det ska låta. Tryck på Testa för att höra. Listan sparas bara i den här webbläsaren.</span>
   </div>
   <div class="lexRow">
     <input id="lexWord" placeholder="Ord, t.ex. Nguyen" autocomplete="off" spellcheck="false">
     <span>→</span>
     <input id="lexSay" placeholder="Låter som, t.ex. Ngujen" autocomplete="off" spellcheck="false">
-    <button id="lexTry">🔊 Testa</button>
-    <button id="lexAdd" class="primary">＋ Lägg till</button>
+    <button id="lexTry"><svg class="ic" aria-hidden="true"><use href="#i-volume"/></svg>Testa</button>
+    <button id="lexAdd" class="primary"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Lägg till</button>
   </div>
   <div id="lexList"></div>
   <div class="lexRow">
-    <button id="lexExport">⬇ Exportera listan</button>
-    <button id="lexImport">⬆ Importera lista</button>
+    <button id="lexExport"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Exportera listan</button>
+    <button id="lexImport"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg>Importera lista</button>
     <span class="muted">Dela listan med kollegor som en fil.</span>
     <input type="file" id="lexFile" accept=".json,application/json" hidden>
   </div>
 </div>
 <div id="exp" class="note info" hidden>
   <span id="expText"></span>
-  <button id="expCancel">✕ Avbryt</button>
+  <button id="expCancel"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>Avbryt</button>
   <div class="bar" id="expBar"><div></div></div>
 </div>
 <div id="dl" class="note info" hidden>
   <span id="dlText" role="status" aria-live="polite"></span>
-  <button id="dlBtn">⬇ Ladda ner rösten</button>
+  <button id="dlBtn"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Ladda ner rösten</button>
   <div class="bar" id="dlBar" hidden><div></div></div>
 </div>
 <div id="warn" class="note warn" role="alert" hidden></div>
@@ -218,9 +239,28 @@
     <li>Faktura till skolan</li>
   </ul>
   <p>Vi behandlar inga elevuppgifter. Texten lämnar aldrig datorn.</p>
+  <p>Till skolans IT och dataskyddsombud skickar vi en beskrivning av hur personuppgifter hanteras. Be om den i intresseanmälan.</p>
   <div class="dlgBtns">
-    <button id="schoolMail" class="primary">✉ Skicka intresseanmälan</button>
+    <button id="schoolMail" class="primary"><svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg>Skicka intresseanmälan</button>
     <button class="dlgClose">Stäng</button>
+  </div>
+</dialog>
+<dialog id="privDlg" class="dlg" aria-labelledby="privH">
+  <h2 id="privH">Texten lämnar aldrig datorn</h2>
+  <ul>
+    <li>Rösten körs här i webbläsaren. Texten skickas aldrig till någon server och sparas inte.</li>
+    <li>Sidan får bara hämta röstfilen. Webbläsaren stoppar all annan nätverkstrafik från sidan.</li>
+    <li>Det finns inget konto, inga kakor och ingen statistik om vad du läser.</li>
+  </ul>
+  <h3>Testa själv</h3>
+  <p>När rösten är hämtad kan du stänga av wifi och läsa upp en text. Det fungerar ändå, eftersom inget behöver skickas.</p>
+  <h3>Vem står bakom?</h3>
+  <p>Uppläsaren drivs av F. Rodin Lead Generation &amp; Marketing AB, org.nr 556896-4083<span id="privMail"></span>. Källkoden är öppen på GitHub.</p>
+  <div class="dlgBtns guideBtns">
+    <a class="linkBtn" href="/integritet">Integritetspolicy</a>
+  </div>
+  <div class="dlgBtns">
+    <button class="dlgClose primary">Stäng</button>
   </div>
 </dialog>
 <dialog id="aboutDlg" class="dlg">
@@ -250,8 +290,20 @@
 </dialog>
 <main>
   <textarea id="input" class="sheet" spellcheck="false" autocomplete="off"
-    placeholder="Klistra in texten här"></textarea>
+    placeholder="" aria-label="Text att läsa upp"></textarea>
   <div id="reader" class="sheet" hidden tabindex="0"></div>
+  <div id="start" class="start">
+    <div class="startCard">
+      <h2>Få text uppläst på svenska</h2>
+      <p>Gratis. Inget konto. Texten stannar i din dator.</p>
+      <div class="startBtns">
+        <button id="pasteBtn" class="primary"><svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg>Klistra in text</button>
+        <button id="sampleBtn"><svg class="ic" aria-hidden="true"><use href="#i-volume"/></svg>Prova med exempeltext</button>
+        <button id="openBtn2"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg>Öppna fil</button>
+      </div>
+      <p class="hint">Du kan också skriva direkt i rutan eller dra en fil hit.</p>
+    </div>
+  </div>
 </main>
 <details>
   <summary>Så här fungerar det, kortkommandon och säkerhet</summary>
@@ -650,6 +702,15 @@ try {
   const $ = id => document.getElementById(id);
   const input = $('input'), reader = $('reader'), playBtn = $('play'), rate = $('rate'), rateVal = $('rateVal');
   const voiceSel = $('voice'), statusEl = $('status'), fontBtn = $('font'), warn = $('warn');
+  const ic = n => '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>';   // ikonerna i SVG-arket överst i body
+  const SAMPLE = 'Välkommen till Uppläsaren. Den här texten läses upp med en svensk röst, direkt i din webbläsare. Ordet som läses markeras med gult, så att du kan följa med.\n\nDu kan klicka på ett ord för att börja läsa därifrån. Prova också att ändra hastigheten eller byta röst.';
+  function updStart() {
+    const s = document.getElementById('start'), i = document.getElementById('input');
+    if (!s || !i) return;
+    const empty = !i.value.trim();
+    s.hidden = !(empty && !i.hidden);
+    document.body.classList.toggle('hasText', !empty);
+  }
   const dl = $('dl'), dlText = $('dlText'), dlBtn = $('dlBtn'), dlBar = $('dlBar');
   const HF = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/';
   const TEST = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) && window.UPPLASAREN_TEST || null;   // bara vid automatiska tester, aldrig på webben
@@ -693,7 +754,7 @@ try {
     document.documentElement.style.setProperty('--fs', settings.size + 'px');
     const f = FONTS[settings.font] || FONTS[0];
     document.documentElement.style.setProperty('--font', f.css);
-    fontBtn.textContent = 'Typsnitt: ' + f.name;
+    fontBtn.textContent = 'Byt typsnitt (' + f.name + ')';
     rate.value = settings.rate; rateVal.textContent = Number(settings.rate).toFixed(2) + '×';
     audio.playbackRate = Number(settings.rate);
   }
@@ -733,7 +794,7 @@ try {
   const dbPut = (k, v) => dbOp('readwrite', s => s.put(v, k));
   const dbKeys = () => dbOp('readonly', s => s.getAllKeys());
 
-  const LABELS = {nst: 'NST', alma: 'Alma'};
+  const LABELS = {nst: 'Standardröst', alma: 'Alma'};
   const FALLBACK = [{key: 'sv_SE-nst-medium', name: 'nst', quality: 'medium',
     onnx: 'sv/sv_SE/nst/medium/sv_SE-nst-medium.onnx', size: 63201294}];
   let catalog = settings.catalog || FALLBACK;
@@ -764,11 +825,11 @@ try {
 
   async function fillVoices() {
     const have = new Set(await dbKeys());
-    catalog.sort((a, b) => a.name.localeCompare(b.name) || qualityRank(a.quality) - qualityRank(b.quality));
+    catalog.sort((a, b) => (b.name === 'nst') - (a.name === 'nst') || a.name.localeCompare(b.name) || qualityRank(a.quality) - qualityRank(b.quality));
     voiceSel.innerHTML = '';
     for (const v of catalog) {
       const o = document.createElement('option'); o.value = v.key;
-      o.textContent = (LABELS[v.name] || v.name) + ' · ' + v.quality + (have.has(v.key) ? '' : ' (ej nedladdad)');
+      o.textContent = (LABELS[v.name] || v.name) + (catalog.filter(x => x.name === v.name).length > 1 ? ' · ' + v.quality : '') + (have.has(v.key) ? '' : ' (ej nedladdad)');
       voiceSel.appendChild(o);
     }
     const pick = catalog.find(v => v.key === settings.voice) || catalog.find(v => have.has(v.key)) ||
@@ -999,9 +1060,10 @@ try {
   let session = 0, state = 'idle', pos = 0;
   function setState(s, msg) {
     state = s;
-    playBtn.textContent = s === 'playing' ? '⏸ Paus' : s === 'paused' ? '▶ Fortsätt' : '▶ Läs upp';
+    playBtn.innerHTML = s === 'playing' ? ic('pause') + '<span>Paus</span>' : ic('play') + (s === 'paused' ? '<span>Fortsätt</span>' : '<span>Läs upp</span>');
+    updStart();
     statusEl.textContent = msg || (s === 'playing' ? 'Läser upp…' : s === 'paused' ? 'Pausad' :
-      (!voice ? statusEl.textContent : text.trim() ? 'Klar. Klicka på ett ord för att läsa därifrån' : 'Klistra in en text för att börja'));
+      (!voice ? statusEl.textContent : text.trim() ? 'Klar. Klicka på ett ord för att läsa därifrån' : 'Rösten är klar'));
   }
   let chunkSeq = 0;                // bara den senaste meningens loop får flytta markeringen
   let tickFor = 0;                 // meningen som markeringsloopen går för (0 = ingen)
@@ -1061,7 +1123,7 @@ try {
   // Pausade hon precis när en ny mening skulle börja finns ingen markeringsloop för den: börja då om på meningen i stället för att spela utan markering
   function resume() { if (audio.src && audio.currentTime < audio.duration && tickFor === chunkSeq) { audio.play(); setState('playing'); } else startAt(pos); }
   function stop() { session++; audio.pause(); audio.removeAttribute('src'); pos = 0; clearMarks(); setState('idle'); }
-  function showEditor() { stop(); reader.hidden = true; input.hidden = false; input.focus(); }
+  function showEditor() { stop(); reader.hidden = true; input.hidden = false; updStart(); input.focus(); }
   const restartHere = () => { const w = wordAt(pos); startAt(w >= 0 ? words[w].start : pos); };
 
   playBtn.addEventListener('click', () => {
@@ -1074,6 +1136,22 @@ try {
   $('stop').addEventListener('click', stop);
   $('edit').addEventListener('click', showEditor);
   $('clear').addEventListener('click', () => { stop(); input.value = ''; buildReader(); showEditor(); setState('idle'); });
+  // ---------- startläge: syns när textrutan är tom ----------
+  const startEl = $('start');
+  input.addEventListener('input', updStart);
+  $('pasteBtn').addEventListener('click', async () => {
+    let t = '';
+    try { t = navigator.clipboard && navigator.clipboard.readText ? await navigator.clipboard.readText() : ''; } catch (e) {}
+    if (t && t.trim()) { input.value = t; input.dispatchEvent(new Event('input', {bubbles: true})); input.focus(); statusEl.textContent = 'Texten är inklistrad. Tryck på Läs upp'; }
+    else { input.focus(); statusEl.textContent = 'Tryck Ctrl+V (eller håll fingret i rutan) för att klistra in'; }
+  });
+  $('sampleBtn').addEventListener('click', () => {
+    input.value = SAMPLE; input.dispatchEvent(new Event('input', {bubbles: true}));
+    if (!playBtn.disabled) playBtn.click(); else statusEl.textContent = 'Exempeltexten är inklistrad. Tryck på Läs upp när rösten är klar';
+  });
+  $('openBtn2').addEventListener('click', () => $('openBtn').click());
+  $('privBtn').addEventListener('click', () => $('privDlg').showModal());
+  if (CONFIG.contactEmail) $('privMail').textContent = '. Kontakt: ' + CONFIG.contactEmail;
   // Rullar hon själv pausas följningen en stund, så att texten inte rycks tillbaka.
   ['wheel', 'touchmove'].forEach(ev => reader.addEventListener(ev, () => { userScrollUntil = Date.now() + 4000; }, {passive: true}));
   reader.addEventListener('keydown', e => { if (/^(ArrowUp|ArrowDown|PageUp|PageDown|Home|End)$/.test(e.key)) userScrollUntil = Date.now() + 4000; });
@@ -1108,7 +1186,7 @@ try {
   $('aboutBtn2').addEventListener('click', () => aboutDlg.showModal());
   // Mobil: "Mer" fäller ut alla knappar; menyn stängs när man väljer något som öppnar en panel, en fil eller en dialog
   const moreBtn = $('moreBtn');
-  const setMore = open => { document.body.classList.toggle('more', open); moreBtn.setAttribute('aria-expanded', String(open)); moreBtn.textContent = open ? '✕ Stäng' : '☰ Mer'; };
+  const setMore = open => { document.body.classList.toggle('more', open); moreBtn.setAttribute('aria-expanded', String(open)); moreBtn.innerHTML = open ? ic('x') + 'Stäng' : ic('menu') + 'Mer'; };
   moreBtn.addEventListener('click', () => setMore(!document.body.classList.contains('more')));
   ['lexBtn', 'lookBtn', 'openBtn', 'mp3Btn', 'edit', 'clear', 'schoolBtn2', 'aboutBtn2', 'play'].forEach(id => $(id).addEventListener('click', () => setMore(false)));
   document.addEventListener('pointerdown', e => { if (document.body.classList.contains('more') && !e.target.closest('#tb')) setMore(false); });   // tryck utanför menyn stänger den
@@ -1316,8 +1394,8 @@ try {
       t = (t || '').replace(/\r\n?/g, '\n').trim();
       if (!t) throw new Error('Hittade ingen text i filen');
       if (t.length > 5e6) throw new Error('Texten i filen är för lång för att läsas upp (över 5 miljoner tecken)');
-      input.value = t; showEditor(); input.scrollTop = 0; input.setSelectionRange(0, 0);
-      statusEl.textContent = file.name + ' öppnad. Tryck ▶ Läs upp';
+      input.value = t; showEditor(); updStart(); input.scrollTop = 0; input.setSelectionRange(0, 0);
+      statusEl.textContent = file.name + ' öppnad. Tryck på Läs upp';
     } catch (e) { showWarn('Filen kunde inte öppnas: ' + (e.message || e)); statusEl.textContent = 'Kunde inte öppna filen'; }
   }
   const fileIn = $('fileIn');
@@ -1415,7 +1493,7 @@ try {
     b.addEventListener('click', () => { settings.theme = th.id; save(); applyTheme(); });
     themesEl.appendChild(b);
   });
-  if (!settings.theme) settings.theme = 'white';
+  if (!settings.theme) settings.theme = 'cream';
   applyTheme();
   $('lookBtn').addEventListener('click', () => { const l = $('look'); l.hidden = !l.hidden; $('lookBtn').setAttribute('aria-expanded', String(!l.hidden)); });
   const ruler = document.createElement('div'); ruler.id = 'ruler'; ruler.hidden = true; reader.appendChild(ruler);
@@ -1432,7 +1510,7 @@ try {
     placeRuler(e.clientY - c.top + reader.scrollTop - h / 2, h);
   });
   function applyRuler() {
-    $('rulerBtn').textContent = '📏 Läslinjal: ' + (settings.ruler ? 'på' : 'av');
+    $('rulerBtn').innerHTML = ic('ruler') + 'Läslinjal: ' + (settings.ruler ? 'på' : 'av');
     $('rulerBtn').setAttribute('aria-pressed', String(!!settings.ruler));
     if (!settings.ruler) ruler.hidden = true;
   }
@@ -1450,7 +1528,7 @@ try {
     st.setProperty('--ls', sp.ls); st.setProperty('--wsp', sp.ws); st.setProperty('--lh', sp.lh);
     spacingEl.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === settings.spacing)));
     reader.classList.toggle('narrow', settings.narrow); input.classList.toggle('narrow', settings.narrow);
-    $('narrowBtn').textContent = '↔ Kortare rader: ' + (settings.narrow ? 'på' : 'av');
+    $('narrowBtn').innerHTML = ic('width') + 'Kortare rader: ' + (settings.narrow ? 'på' : 'av');
     $('narrowBtn').setAttribute('aria-pressed', String(settings.narrow));
     if (curSpan && window.__rulerFollow) window.__rulerFollow(curSpan);
   }
@@ -1497,8 +1575,8 @@ try {
       const row = document.createElement('div'); row.className = 'lexItem';
       const a = document.createElement('span'); a.className = 'w1'; a.textContent = e.word;
       const b = document.createElement('span'); b.className = 'w2'; b.textContent = '→ ' + e.say;
-      const t = document.createElement('button'); t.textContent = '🔊 Testa'; t.onclick = () => sayNow(e.word);
-      const d = document.createElement('button'); d.textContent = '✕ Ta bort'; d.onclick = () => { userLex.splice(i, 1); saveLex(); renderLex(); clearCache(); };
+      const t = document.createElement('button'); t.innerHTML = ic('volume') + 'Testa'; t.onclick = () => sayNow(e.word);
+      const d = document.createElement('button'); d.innerHTML = ic('x') + 'Ta bort'; d.onclick = () => { userLex.splice(i, 1); saveLex(); renderLex(); clearCache(); };
       row.append(a, b, t, d); lexList.appendChild(row);
     });
   }

@@ -13,6 +13,7 @@ grep -q '"voiceSource": *"self"' dist/index.html || { echo 'index.html är inte 
 cp build/_headers dist/_headers
 cp build/integritet.html dist/integritet.html
 python3 build/sitepages.py dist
+mkdir -p dist/img && cp build/img/* dist/img/
 python3 build/demopages.py dist
 # Uppläsaren för webbplatser: knappen och kundernas ljud
 mkdir -p dist/webb/s && cat webb/extract.js webb/player.js > dist/webb/lyssna.js
