@@ -22,7 +22,8 @@
   header{display:flex;align-items:center;gap:14px;padding:12px 20px 4px;flex-wrap:wrap}
   h1{font-size:22px;margin:0}
   .badge{font-size:14px;color:#065F46;background:#E7F6EF;border:1px solid #A7DCC4;padding:6px 12px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;font-weight:600}
-  button.badge:hover{border-color:#047857}
+  button.badge:hover{border-color:#047857;background:#D9F0E5}
+  .badgeAct{font-weight:400}
   .ic{width:1.15em;height:1.15em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   button,a.linkBtn{display:inline-flex;align-items:center;gap:.45em}
   h1 .ic{color:var(--accent);width:1em;height:1em}
@@ -47,7 +48,8 @@
   main{flex:1;min-height:0;padding:4px 20px 12px;display:flex;position:relative}
   .start{position:absolute;inset:4px 20px 12px;display:flex;align-items:center;justify-content:center;pointer-events:none;padding:16px}
   .startCard{pointer-events:auto;text-align:center;max-width:560px}
-  .startCard h2{font-size:28px;margin:0 0 8px;line-height:1.25}
+  .startCard h2{font-size:28px;margin:0 0 20px;line-height:1.25}
+  body:not(.hasText) main{min-height:330px}
   .startCard p{font-size:18px;margin:0 0 18px;color:var(--ink)}
   .startBtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
   .startBtns button{font-size:17px;padding:12px 18px}
@@ -82,10 +84,32 @@
   .sheet{background:var(--sheet,#fff);color:var(--sheetInk,var(--ink))}
   #reader{position:relative}
   #reader .w.cur{color:#1F2937}
-  .themeBtn{width:46px;height:36px;border-radius:10px;border:2px solid #D6D3CB;padding:0;font-size:13px}
-  .themeBtn[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px #BFD3FE}
-  #spacing{display:inline-flex;gap:8px;flex-wrap:wrap}
-  .spaceBtn[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px #BFD3FE;font-weight:600}
+  .lexGrid{display:grid;grid-template-columns:112px 1fr;column-gap:16px;align-items:start}
+  .lexLbl{font-weight:600;padding-top:20px;line-height:1.3}
+  .lexLbl,.lexCtl{border-top:1px solid #F0EDE6}
+  .lexGrid>.lexLbl:first-child,.lexGrid>.lexLbl:first-child+.lexCtl{border-top:0}
+  .lexCtl{padding:10px 0;min-width:0}
+  .lexHelp{margin:4px 0 0;font-size:14px;line-height:1.4;color:var(--muted)}
+  #themes{display:flex;flex-wrap:wrap;gap:4px 6px}
+  .themeBtn{width:60px;padding:4px 0 2px;border:0;background:none;border-radius:10px;display:flex;flex-direction:column;align-items:center;gap:4px;font:inherit;color:var(--ink);cursor:pointer}
+  .themeBtn:hover{background:#F5F2EA}
+  .themeBtn .swatch{width:36px;height:36px;border-radius:50%;background:var(--sw);border:1.5px solid #8A857A;display:grid;place-items:center}
+  .themeBtn .chk{width:18px;height:18px;fill:none;stroke:var(--swInk);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:0}
+  .themeBtn .nm{font-size:13px;line-height:1.2}
+  .themeBtn[aria-pressed="true"] .swatch{border-color:var(--accent);box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--accent)}
+  .themeBtn[aria-pressed="true"] .chk{opacity:1}
+  .themeBtn[aria-pressed="true"] .nm{font-weight:600}
+  #spacing{display:flex;flex-wrap:wrap;gap:8px}
+  .spaceBtn{min-height:44px;padding:0 16px;border-radius:10px}
+  .spaceBtn[aria-pressed="true"]{border-color:var(--accent);background:#EEF4FF;font-weight:600;box-shadow:inset 0 0 0 1px var(--accent)}
+  .sw{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 6px 0 0;border:0;background:none;font:inherit;color:var(--ink);cursor:pointer;border-radius:10px}
+  .swTrack{width:44px;height:24px;border-radius:12px;background:#7C776C;position:relative;transition:background .15s;flex:none}
+  .swTrack::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}
+  .sw[aria-pressed="true"] .swTrack{background:var(--accent)}
+  .sw[aria-pressed="true"] .swTrack::after{transform:translateX(20px)}
+  .swTxt{min-width:22px;font-weight:600}
+  .themeBtn:focus-visible,.spaceBtn:focus-visible,.sw:focus-visible{outline:3px solid var(--accent);outline-offset:2px;box-shadow:none}
+  @media (prefers-reduced-motion:reduce){.swTrack,.swTrack::after{transition:none}}
   #ruler{position:absolute;left:0;right:0;height:0;pointer-events:none;box-shadow:0 0 0 100000px rgba(15,23,42,.38);border-radius:6px;transition:top .15s}
   main.drop .sheet{outline:3px dashed var(--accent);outline-offset:-8px}
   [hidden]{display:none!important}
@@ -130,7 +154,16 @@
     .dlg{padding:18px 18px;width:calc(100% - 20px)}
     /* tryckytor: minst 44 px höga */
     button,select,.lexRow input{min-height:44px}
-    .themeBtn{height:44px}
+    .lexGrid{grid-template-columns:1fr}
+    .lexLbl{padding-top:12px}
+    .lexCtl{border-top:0;padding-top:4px}
+    .lexGrid>.lexLbl:first-child{padding-top:0}
+    #themes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 4px}
+    .themeBtn{width:auto}
+    .themeBtn .swatch{width:44px;height:44px}
+    #spacing{display:grid;grid-template-columns:repeat(3,1fr)}
+    .spaceBtn{padding:0 6px;justify-content:center;text-align:center}
+    .sw{width:100%;justify-content:space-between;flex-direction:row-reverse}
     .lexItem button{padding:8px 12px}
     .rateGrp input[type=range]{height:36px}
     .lexHead .mobileOnly{display:inline-flex;align-items:center;margin-left:auto}
@@ -153,7 +186,7 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor" stroke="none"/></symbol><symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="4.5" width="4" height="15" rx="1" fill="currentColor" stroke="none"/><rect x="13.5" y="4.5" width="4" height="15" rx="1" fill="currentColor" stroke="none"/></symbol><symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor" stroke="none"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol><symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></symbol><symbol id="i-book" viewBox="0 0 24 24"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></symbol><symbol id="i-speech" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></symbol><symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol><symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 21V9M7 14l5-5 5 5M5 3h14"/></symbol><symbol id="i-school" viewBox="0 0 24 24"><path d="M22 10 12 5 2 10l10 5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="11" width="15" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol><symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol><symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3 16 16 3l5 5L8 21z"/><path d="M7 12l2 2M10 9l2 2M13 6l2 2"/></symbol><symbol id="i-width" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M3 12h18"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol><symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol><symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></symbol></defs></svg>
 <header>
   <h1><svg class="ic" aria-hidden="true"><use href="#i-volume"/></svg>Uppläsaren</h1>
-  <button class="badge" id="privBtn" aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg>Texten lämnar aldrig datorn – så vet du</button>
+  <button class="badge" id="privBtn" aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg>Texten lämnar aldrig datorn<span class="badgeAct">– se hur ›</span></button>
   <span id="status" role="status" aria-live="polite">Startar…</span>
   <button id="schoolBtn" class="hbtn"><svg class="ic" aria-hidden="true"><use href="#i-school"/></svg>För skolor</button>
   <button id="aboutBtn" class="hbtn"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>Om och källor</button>
@@ -178,18 +211,26 @@
   <input type="file" id="fileIn" accept=".docx,.odt,.pdf,.txt,.md,.rtf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text" hidden>
 </div>
 <div id="look" class="lex" hidden>
-  <div class="lexHead"><b>Läsläge</b><button class="mobileOnly panelClose" data-btn="lookBtn"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>Stäng</button><span class="muted">Välj bakgrundsfärg och slå på läslinjalen. Inställningarna sparas i webbläsaren.</span></div>
-  <div class="lexRow" id="themes"></div>
-  <div class="lexRow">
-    <button id="rulerBtn" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-ruler"/></svg>Läslinjal: av</button>
-    <span class="muted">Linjalen följer raden som läses<span class="deskOnly">, eller musen när inget läses</span>.</span>
+  <div class="lexHead"><b>Läsläge</b><button class="mobileOnly panelClose" data-btn="lookBtn"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>Stäng</button><span class="muted">Dina val sparas i webbläsaren.</span></div>
+  <div class="lexGrid">
+    <div class="lexLbl" id="lblTheme">Bakgrund</div>
+    <div class="lexCtl"><div id="themes" role="group" aria-labelledby="lblTheme"></div></div>
+    <div class="lexLbl" id="lblRuler">Läslinjal</div>
+    <div class="lexCtl">
+      <button id="rulerBtn" class="sw" aria-pressed="false" aria-labelledby="lblRuler"><span class="swTrack" aria-hidden="true"></span><span class="swTxt" aria-hidden="true">Av</span></button>
+      <p class="lexHelp">Linjalen följer raden som läses.<span class="deskOnly"> Annars följer den musen.</span></p>
+    </div>
+    <div class="lexLbl" id="lblSpace">Mellanrum</div>
+    <div class="lexCtl">
+      <div id="spacing" role="group" aria-labelledby="lblSpace"></div>
+      <p class="lexHelp">Mer luft gör texten lättare att läsa för många med dyslexi.</p>
+    </div>
+    <div class="lexLbl" id="lblNarrow">Kortare rader</div>
+    <div class="lexCtl">
+      <button id="narrowBtn" class="sw" aria-pressed="false" aria-labelledby="lblNarrow"><span class="swTrack" aria-hidden="true"></span><span class="swTxt" aria-hidden="true">Av</span></button>
+      <p class="lexHelp">Då hittar du nästa rad lättare.</p>
+    </div>
   </div>
-  <div class="lexRow">
-    <b>Mellanrum</b>
-    <span id="spacing"></span>
-    <button id="narrowBtn" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-width"/></svg>Kortare rader: av</button>
-  </div>
-  <div class="lexRow"><span class="muted">Mer luft mellan bokstäver, ord och rader gör texten lättare att läsa för många med dyslexi. Kortare rader gör det lättare att hitta nästa rad.</span></div>
 </div>
 <div id="lex" class="lex" hidden>
   <div class="lexHead">
@@ -287,7 +328,6 @@
   <div id="start" class="start">
     <div class="startCard">
       <h2>Få text uppläst på svenska</h2>
-      <p>Texten stannar i din dator.</p>
       <div class="startBtns">
         <button id="pasteBtn" class="primary"><svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg>Klistra in text</button>
         <button id="sampleBtn"><svg class="ic" aria-hidden="true"><use href="#i-volume"/></svg>Prova med exempeltext</button>
@@ -1461,8 +1501,9 @@ try {
     themesEl.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === th.id)));
   }
   THEMES.forEach(th => {
-    const b = document.createElement('button'); b.className = 'themeBtn'; b.dataset.id = th.id; b.title = th.name; b.textContent = th.name;
-    b.style.background = th.sheet; b.style.color = th.ink;
+    const b = document.createElement('button'); b.className = 'themeBtn'; b.dataset.id = th.id;
+    b.style.setProperty('--sw', th.sheet); b.style.setProperty('--swInk', th.ink);
+    b.innerHTML = '<span class="swatch"><svg class="chk" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="nm">' + th.name + '</span>';
     b.addEventListener('click', () => { settings.theme = th.id; save(); applyTheme(); });
     themesEl.appendChild(b);
   });
@@ -1483,7 +1524,7 @@ try {
     placeRuler(e.clientY - c.top + reader.scrollTop - h / 2, h);
   });
   function applyRuler() {
-    $('rulerBtn').innerHTML = ic('ruler') + 'Läslinjal: ' + (settings.ruler ? 'på' : 'av');
+    $('rulerBtn').querySelector('.swTxt').textContent = settings.ruler ? 'På' : 'Av';
     $('rulerBtn').setAttribute('aria-pressed', String(!!settings.ruler));
     if (!settings.ruler) ruler.hidden = true;
   }
@@ -1501,7 +1542,7 @@ try {
     st.setProperty('--ls', sp.ls); st.setProperty('--wsp', sp.ws); st.setProperty('--lh', sp.lh);
     spacingEl.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === settings.spacing)));
     reader.classList.toggle('narrow', settings.narrow); input.classList.toggle('narrow', settings.narrow);
-    $('narrowBtn').innerHTML = ic('width') + 'Kortare rader: ' + (settings.narrow ? 'på' : 'av');
+    $('narrowBtn').querySelector('.swTxt').textContent = settings.narrow ? 'På' : 'Av';
     $('narrowBtn').setAttribute('aria-pressed', String(settings.narrow));
     if (curSpan && window.__rulerFollow) window.__rulerFollow(curSpan);
   }
