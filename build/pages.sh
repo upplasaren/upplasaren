@@ -14,4 +14,7 @@ cp build/_headers dist/_headers
 cp build/integritet.html dist/integritet.html
 python3 build/sitepages.py dist
 python3 build/demopages.py dist
+# Uppläsaren för webbplatser: knappen och kundernas ljud
+mkdir -p dist/webb/s && cat webb/extract.js webb/player.js > dist/webb/lyssna.js
+for d in webb/sites/*/; do n=$(basename "$d"); mkdir -p "dist/webb/s/$n"; cp "$d"index.json "$d"*.json "$d"*.mp3 "dist/webb/s/$n/" 2>/dev/null || true; rm -f "dist/webb/s/$n/config.json"; done
 python3 build/fetch_voices.py dist/voices

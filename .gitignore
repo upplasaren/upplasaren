@@ -5,3 +5,4 @@ build/ort.classic.js
 build/lex.json.gz.b64
 dist/
 extension-dist/
+build/__pycache__/

@@ -1,0 +1,13 @@
+{
+ "config": {
+  "root": ".pagecontent",
+  "pick": "h1"
+ },
+ "pages": {
+  "/byggaboochmiljo/avfallochatervinning/atervinningscentralen.4.77c9f5d914487e726e124c3.html": {
+   "id": "cffef36cf8e0",
+   "hash": "f947261f-7196",
+   "duration": 564.1
+  }
+ }
+}
