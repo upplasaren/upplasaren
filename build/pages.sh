@@ -11,4 +11,5 @@ csp=$(grep -o -m1 'connect-src[^;"]*' dist/index.html || true)
 case "$csp" in *huggingface*|*hf.co*) echo 'CSP innehåller fortfarande huggingface'; exit 1 ;; esac
 grep -q '"voiceSource": *"self"' dist/index.html || { echo 'index.html är inte byggd med voiceSource "self" (build/config.json)'; exit 1; }
 cp build/_headers dist/_headers
+cp build/integritet.html dist/integritet.html
 python3 build/fetch_voices.py dist/voices
