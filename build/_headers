@@ -8,17 +8,8 @@
   Strict-Transport-Security: max-age=31536000
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), display-capture=()
 
-/voices/*
+/ocr/*
   Cache-Control: public, max-age=2592000
 
-/webb/lyssna.js
-  ! Cross-Origin-Resource-Policy
-  Cross-Origin-Resource-Policy: cross-origin
-  Access-Control-Allow-Origin: *
-  Cache-Control: public, max-age=300
-
-/webb/s/*
-  ! Cross-Origin-Resource-Policy
-  Cross-Origin-Resource-Policy: cross-origin
-  Access-Control-Allow-Origin: *
-  Cache-Control: public, max-age=300
+/voices/*
+  Cache-Control: public, max-age=2592000
