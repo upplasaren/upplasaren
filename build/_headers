@@ -8,6 +8,10 @@
   Strict-Transport-Security: max-age=31536000
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), display-capture=()
 
+/lyssningstest/*
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-cache
+
 /ocr/*
   Cache-Control: public, max-age=2592000
 

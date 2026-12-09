@@ -732,7 +732,10 @@ try {
     const r = await synthesize(m.text, m.userLex, m.rate);
     self.postMessage({id: m.id, ok: true, pcm: r.pcm, sr: r.sr}, [r.pcm.buffer]);
   } else if (m.type === 'ids') {
-    self.postMessage({id: m.id, ok: true, mine: await textToIds(m.text, m.userLex), raw: m.raw === false ? null : await phonemeIds(m.text, 'sv')});
+    const ov = m.ipa || {}, old = {};                       // bara för lyssningstest: prova ett uttal utan att bygga om ordlistan
+    for (const k in ov) { old[k] = BUILTIN_IPA[k]; BUILTIN_IPA[k] = ov[k]; }
+    try { self.postMessage({id: m.id, ok: true, mine: await textToIds(m.text, m.userLex), raw: m.raw === false ? null : await phonemeIds(m.text, 'sv')}); }
+    finally { for (const k in ov) { if (old[k] === undefined) delete BUILTIN_IPA[k]; else BUILTIN_IPA[k] = old[k]; } }
   }
 } catch (err) { self.postMessage({id: m.id, ok: false, error: String((err && err.message) || err)}); }
 };
@@ -1218,7 +1221,7 @@ try {
   });
   window.addEventListener('pagehide', () => audio.pause());
 
-  if (TEST) window.__ids = async (t, raw) => (await engine()).call({type: 'ids', text: t, userLex, raw});
+  if (TEST) window.__ids = async (t, raw, ipa) => (await engine()).call({type: 'ids', text: t, userLex, raw, ipa});
 
   // ---------- skollicens och om-ruta ----------
   const schoolDlg = $('schoolDlg'), aboutDlg = $('aboutDlg');

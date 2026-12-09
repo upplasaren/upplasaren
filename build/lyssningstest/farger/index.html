@@ -1,0 +1,46 @@
+<!DOCTYPE html><html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>Lyssningstest: färger, omgång 1</title>
+<style>
+*{box-sizing:border-box;scrollbar-width:none}*::-webkit-scrollbar{display:none}
+body{margin:0;background:#FBF6E9;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1F2937}
+.box{max-width:980px;margin:24px auto;background:#fff;border:2px solid #2563EB;border-radius:16px;padding:20px 24px}
+h1{font-size:22px;margin:0 0 6px}.lead{margin:0 0 10px;color:#4B5563}
+#count{font-weight:700;margin:0 0 12px}
+.row{display:flex;gap:16px;align-items:flex-start;border-top:1px solid #EEE9DD;padding:14px 0}
+.w{width:210px;flex:none}.w b{font-size:20px}.w div{color:#4B5563;font-size:14px}
+.opts{display:flex;gap:10px;flex-wrap:wrap;flex:1}
+.opt{border:1px solid #E1DCCF;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;min-width:120px}
+.opt .t{font-weight:700;font-size:14px}
+button{font:inherit;font-size:14px;padding:7px 10px;border-radius:9px;border:1px solid #CFC9BB;background:#fff;cursor:pointer}
+button:hover{border-color:#2563EB}
+button.sel{background:#16A34A;border-color:#16A34A;color:#fff;font-weight:700}
+.none{align-self:center}
+.close{margin-top:16px}
+@media(max-width:700px){.row{flex-direction:column}.w{width:auto}}
+</style></head><body><div class="box" id="box">
+<h1>Lyssningstest: färger, omgång 1</h1>
+<p class="lead">Tryck ▶ för att lyssna. Tryck Välj under det som låter bäst, eller Ingen av dem. Skriv "klar" i chatten när du är färdig. Valen sparas direkt.</p>
+<p id="count"></p><div id="rows"></div>
+<button class="close" id="closeBtn">✕ Stäng testet</button></div>
+<script>
+const DATA=[{"word": "gul", "sent": "Bananen är gul.", "opts": [{"n": "gul-1", "ipa": "ɡˈʉːl", "idag": false, "check": "ɡˈʉːl"}, {"n": "gul-2", "ipa": "ɡˈʉl", "idag": true, "check": "ɡˈʉl"}]}, {"word": "gult", "sent": "Huset är målat gult.", "opts": [{"n": "gult-1", "ipa": "ɡˈʉːlt", "idag": false, "check": "ɡˈʉːlt"}, {"n": "gult-2", "ipa": "ɡˈʉlt", "idag": false, "check": "ɡˈʉlt"}, {"n": "gult-3", "ipa": "ɡˈɵlt", "idag": true, "check": "ɡˈɵlt"}]}, {"word": "brunt", "sent": "Bordet är brunt.", "opts": [{"n": "brunt-1", "ipa": "brˈʉːnt", "idag": false, "check": "brˈʉːnt"}, {"n": "brunt-2", "ipa": "brˈʉnt", "idag": false, "check": "brˈʉnt"}, {"n": "brunt-3", "ipa": "brˈɵnt", "idag": true, "check": "brˈɵnt"}]}, {"word": "bruna", "sent": "Hon har bruna ögon.", "opts": [{"n": "bruna-1", "ipa": "brˈʉːna", "idag": false, "check": "brˈʉːna"}, {"n": "bruna-2", "ipa": "brˈʉna", "idag": false, "check": "brˈʉna"}, {"n": "bruna-3", "ipa": "brˈɵna", "idag": true, "check": "brˈɵna"}]}, {"word": "svart", "sent": "Katten är svart.", "opts": [{"n": "svart-1", "ipa": "svˈart", "idag": false, "check": "svˈart"}, {"n": "svart-2", "ipa": "svˈaʂt", "idag": false, "check": "svˈaʂt"}, {"n": "svart-3", "ipa": "svˈat", "idag": true, "check": "svˈat"}]}, {"word": "svarta", "sent": "Han har svarta skor.", "opts": [{"n": "svarta-1", "ipa": "svˈarta", "idag": false, "check": "svˈarta"}, {"n": "svarta-2", "ipa": "svˈaʂta", "idag": false, "check": "svˈaʂta"}, {"n": "svarta-3", "ipa": "svˈata", "idag": true, "check": "svˈata"}]}, {"word": "beige", "sent": "Soffan är beige.", "opts": [{"n": "beige-1", "ipa": "bˈɛːsx", "idag": false, "check": "bˈɛːsx"}, {"n": "beige-2", "ipa": "bˈɛːʂ", "idag": false, "check": "bˈɛːʂ"}, {"n": "beige-3", "ipa": "bˈeːsx", "idag": false, "check": "bˈeːsx"}, {"n": "beige-4", "ipa": "bˈeːiːjə", "idag": true, "check": "bˈeːiːjə"}]}];const KEY='upplasaren-lyssningstest-farger-1';
+let ch={};try{ch=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ch))}catch(e){};draw()};
+const audio=new Audio();const play=f=>{audio.src=f;audio.play()};
+function draw(){const rows=document.getElementById('rows');rows.textContent='';
+ document.getElementById('count').textContent='Valda: '+DATA.filter(d=>ch[d.word]).length+' av '+DATA.length;
+ for(const d of DATA){const r=document.createElement('div');r.className='row';
+  r.innerHTML='<div class="w"><b></b><div></div></div><div class="opts"></div>';
+  r.querySelector('b').textContent=d.word;r.querySelector('.w div').textContent=d.sent;
+  const o=r.querySelector('.opts');
+  d.opts.forEach((x,i)=>{const c=document.createElement('div');c.className='opt';
+   const t=document.createElement('div');t.className='t';t.textContent=(i+1)+(x.idag?' (idag)':'');c.appendChild(t);
+   const a=document.createElement('button');a.textContent='▶ Ensam';a.onclick=()=>play(x.n+'-ord.mp3');
+   const b=document.createElement('button');b.textContent='▶ I meningen';b.onclick=()=>play(x.n+'-mening.mp3');
+   const v=document.createElement('button');v.textContent='Välj';if(ch[d.word]===x.n)v.className='sel';v.onclick=()=>{ch[d.word]=x.n;save()};
+   c.append(a,b,v);o.appendChild(c)});
+  const n=document.createElement('button');n.className='none'+(ch[d.word]==='ingen'?' sel':'');n.textContent='Ingen av dem';n.onclick=()=>{ch[d.word]='ingen';save()};o.appendChild(n);
+  rows.appendChild(r)}}
+document.getElementById('closeBtn').onclick=()=>{document.getElementById('box').innerHTML='<h1>Testet är stängt</h1><p class="lead">Valen är sparade. Skriv "klar" i chatten.</p>'};
+draw();
+</script></body></html>
