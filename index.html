@@ -535,6 +535,7 @@ const BUILTIN_IPA = {
   'muffins':'mˈafɪns','muffin':'mˈafɪn','cheesecake':'ɕˈiːskɛjk','pancakes':'pˈɛnkɛjks','wrap':'rˈɛp','wraps':'rˈɛps','take away':'tˈɛjk ɛvˈɛj','takeaway':'tˈɛjkɛvˌɛj',
   'fast food':'fˈɑːst fˈuːd','fast fashion':'fˈɑːst fˈɛsxən','design':'dɪsˈajn','designen':'dɪsˈajnən','designer':'dɪsˈajnər','designade':'dɪsˈajnadə',
   'sponsor':'spˈɔnsɔr','sponsra':'spɔnsˈuːra','sponsrar':'spɔnsˈuːrar','sponsrad':'spɔnsˈuːrad','sponsrat':'spɔnsˈuːrat','sponsrade':'spɔnsˈuːradə','second-hand':'sˈɛkɔnd hˈɛnd','secondhand':'sˈɛkɔndhˌɛnd',
+  'gult':'ɡˈʉlt','brunt':'brˈʉnt','bruna':'brˈʉːna','beige':'bˈɛːʂ','beigea':'bˈɛːʂa','beigt':'bˈɛːʂt',   // lyssningstest färger 9 dec
 };
 const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const wordRe = list => new RegExp('(?<![\\p{L}\\p{N}])(' + list.map(escRe).sort((a, b) => b.length - a.length).join('|') + ')(?![\\p{L}\\p{N}])', 'giu');
