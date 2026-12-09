@@ -31,6 +31,10 @@
   }
   function visible(el) {
     if (el.hidden || el.getAttribute('aria-hidden') === 'true') return false;
+    // display: contents har ingen egen ruta, så checkVisibility säger alltid nej. ChatGPT lägger fetstil i sådana element.
+    // Barnen kontrolleras ändå var för sig, så här räcker det att elementet inte är dolt.
+    const cs = getComputedStyle(el);
+    if (cs.display === 'contents') return cs.visibility !== 'hidden' && cs.visibility !== 'collapse';
     return el.checkVisibility ? el.checkVisibility({visibilityProperty: true, contentVisibilityAuto: false}) : true;
   }
   // Går igenom texten under root och bygger en lång sträng + en karta tillbaka till sidans textnoder
