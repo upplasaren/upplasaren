@@ -153,6 +153,83 @@ PDF_FAQ = [
     ('Vilka andra filer kan läsas upp?', 'Word (.docx), OpenDocument (.odt), RTF och vanliga textfiler. Du kan också klistra in text eller en skärmbild.'),
 ]
 
+
+# ---------- jämförelse: talsyntes i skolan ----------
+# Varje uppgift om ett annat program har källa och datum. Efter 75 dagar varnar bygget, efter 90 dagar döljs tabellen av sig själv på sidan.
+CMP_CHECKED = '2026-12-10'
+CMP = [
+  dict(id='upp', name='Uppläsaren', who='F. Rodin Lead Generation & Marketing AB', ini='U', chip='Texten lämnar aldrig datorn',
+       priv='Gratis, utan konto', school='Gratis i dag. En skollicens är på väg.', plat='Webbläsaren (Chrome, Edge), även på Chromebook',
+       img='Ja, bilder, skärmbilder och inskannade PDF:er', more='Bara svenska. Ingen mobilapp. Ingen rättstavning, inga ordförslag.', url='/', src=[]),
+  dict(id='tt', name='TorTalk', who='TorTalk', ini='TT', chip='Öppna priser för privatpersoner',
+       priv='69 kr/mån för Windows eller Mac (upp till tre enheter). 29 kr/mån för mobilapparna.', school='Skola eller företag: pris efter organisationens storlek. På jobbet 950 kr per år och enhet, eller offert.',
+       plat='Windows, Mac, iPhone, iPad, Android', img='Ja (OCR)', more='60 röster på 20 språk. Ingen bindningstid. Första månaden på dator kostar 9 kr.',
+       url='https://tortalk.se/', src=[('Högskolan i Borås', 'https://www.hb.se/en/student/support/it-office/software/tortalk/')]),
+  dict(id='cr', name='ClaroRead', who='Everway', ini='CR', chip='Gratis för studenter på flera lärosäten',
+       priv='Inget pris på Everways svenska sajt', school='Kontakta Everway för pris',
+       plat='Windows, Mac', img='Ja, i ClaroRead Plus: gör tryckta dokument och bild-PDF:er uppläsbara', more='Finns i en version med stavning.',
+       url='https://www.everway.com/sv-se/kundsupport/ladda-ner-claro/', src=[('Everways webbutik', 'https://shop.oribi.se/produkter/lexiflow/'), ('Karlstads universitet', 'https://www.kau.se/en/library/writing-referencing/writing-support/writing-support/claroread-plus'), ('Stockholms universitet', 'https://www.su.se/utbildning/it-for-studenter/licenser-och-program/claroread')]),
+  dict(id='aw', name='AppWriter', who='Everway (tidigare Wizkids)', ini='AW', chip='Tillägg för Chrome och Edge',
+       priv='Inget pris hittat', school='Licens via skolan, till exempel i Eskilstuna kommun',
+       plat='Chrome- och Edge-tillägg, tillägg för Word samt Outlook, iPhone, iPad', img='Ja (OCR)', more='Ordförslag samt tal till text. Appen kräver inloggning.',
+       url='https://chromewebstore.google.com/detail/appwriter-cloud/lokadhdaghfjbmailhhenifjejpokche', src=[('App Store', 'https://apps.apple.com/se/app/appwriter/id557545530'), ('Eskilstuna kommun', 'https://eskilstuna.se/download/18.4d515a0c188bd8b933b1e863/1712905595271/AppWriter%20talsyntes.pdf')]),
+  dict(id='iw', name='IntoWords', who='Vitec MV', ini='IW', chip='Fungerar offline i Windows och Mac',
+       priv='Offert via beställningsformulär', school='Offert via beställningsformulär',
+       plat='Windows, Mac, Chrome- och Edge-tillägg, iPhone, iPad, Android', img='Framgår inte av produktsidan', more='Stöd för att läsa, skriva och stava. Tillägget för Chrome och Edge är molnbaserat.',
+       url='https://www.vitec-mv.com/se/program/intowords/', src=[('Beställ', 'https://www.vitec-mv.com/se/bestaell/')]),
+]
+
+def cmp_html():
+    rows = []
+    for c in CMP:
+        e = html.escape
+        src = ''.join(f'<a class="btn small" href="{e(u)}" rel="nofollow noopener">{e(t)}</a>' for t, u in c['src'])
+        go = '<a class="btn small primary" href="/">Öppna Uppläsaren</a>' if c['id'] == 'upp' else f'<a class="btn small" href="{e(c["url"])}" rel="nofollow noopener">Till {e(c["name"])}</a>'
+        rows.append(f"""<article class="pc{' me' if c['id'] == 'upp' else ''}">
+<div class="ph"><span class="av" aria-hidden="true">{e(c['ini'])}</span><div><h3>{e(c['name'])}</h3><span class="hl">{e(c['chip'])}</span></div></div>
+<dl>
+<dt>Pris för privatpersoner</dt><dd>{e(c['priv'])}</dd>
+<dt>Skola och arbetsplats</dt><dd>{e(c['school'])}</dd>
+<dt>Fungerar på</dt><dd>{e(c['plat'])}</dd>
+<dt>Läser text i bilder</dt><dd>{e(c['img'])}</dd>
+<dt>Övrigt</dt><dd>{e(c['more'])}</dd>
+</dl>
+<div class="pb">{go}{src}</div>
+</article>""")
+    y, m, d = (int(x) for x in CMP_CHECKED.split('-'))
+    checked_sv = f'{d} {MONTHS_SV[m - 1]} {y}'
+    return f"""<style>
+.cmpl{{display:grid;gap:14px;margin:14px 0}}
+[hidden]{{display:none!important}}
+.pc{{border:1px solid #E7E2D6;border-radius:14px;padding:16px 18px}}
+.pc.me{{border:2px solid #2563EB}}
+.ph{{display:flex;gap:12px;align-items:flex-start}}
+.av{{flex:none;width:42px;height:42px;border-radius:10px;background:#1F2937;color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px}}
+.pc.me .av{{background:#2563EB}}
+.pc h3{{margin:0;font-size:20px;line-height:1.25}}
+.who{{display:block;font-size:14px;color:#4B5563}}
+.hl{{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:1px 10px 1px 8px;border:1px solid #D6D3CB;border-radius:999px;font-size:14px}}
+.hl::before{{content:"";width:7px;height:7px;border-radius:50%;background:#2563EB}}
+.pc dl{{display:grid;grid-template-columns:190px 1fr;gap:6px 14px;margin:14px 0 4px}}
+.pc dt{{color:#4B5563;font-size:15px}}.pc dd{{margin:0;font-size:16px}}
+.pb{{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}}
+.btn.small{{padding:7px 12px;font-size:15px}}
+@media (max-width:600px){{.pc dl{{grid-template-columns:1fr;gap:0}}.pc dd{{margin:0 0 8px}}}}
+</style>
+<div id="cmpl" class="cmpl cmpOld">{''.join(rows)}</div>
+<p class="muted" id="cmpChecked">Uppgifterna om de andra programmen kontrollerades hos leverantörerna, i appbutikerna samt hos lärosätena den {checked_sv}. Priser ändras, så kontrollera alltid hos leverantören innan du köper.</p>
+<script>document.addEventListener('DOMContentLoaded',function(){{var d=(Date.now()-Date.parse('{CMP_CHECKED}'))/864e5;if(d>90){{document.querySelectorAll('.cmpOld').forEach(function(e){{e.hidden=true;}});document.getElementById('cmpChecked').textContent='Jämförelsen är äldre än 90 dagar och kontrolleras just nu. Kontrollera priser direkt hos leverantörerna.';}}}});</script>"""
+
+CMP_FAQ = [
+    ('Vad kostar TorTalk?', 'TorTalk kostar 69 kronor i månaden för Windows eller Mac, upp till tre enheter. Mobilapparna kostar 29 kronor i månaden. På jobbet kostar en licens 950 kronor per år och enhet. Skolor och företag får pris efter organisationens storlek.'),
+    ('Vad kostar ClaroRead, AppWriter och IntoWords?', 'Vi hittade inget pris för något av dem. IntoWords ger pris i en offert, även till privatpersoner. Everways webbutik säljer LexiFlow till privatpersoner för 2 118,75 kronor per år inklusive moms.'),
+    ('Kan jag få TorTalk eller ClaroRead gratis som student?', 'Det kan du på flera lärosäten. Högskolan i Borås ger studenter båda programmen för egen dator. Stockholms universitet ger ClaroRead. Fråga på ditt lärosäte.'),
+    ('Är Stava Rex en talsyntes?', 'Nej. Stava Rex är ett stavningsprogram, ingen talsyntes. Everways webbutik säljer SkrivaText för stavning till privatpersoner för 2 118,75 kronor per år.'),
+    ('Vilket program passar bäst för skolan?', 'Har skolan redan en licens för något av programmen är det oftast enklast att använda den. Behöver eleven ordförslag passar AppWriter bättre än Uppläsaren. Behöver eleven stavningsstöd finns ClaroRead med stavning samt IntoWords. Uppläsaren passar när texten inte får lämna datorn eller när du vill börja utan kostnad.'),
+]
+
+MONTHS_SV = ['januari','februari','mars','april','maj','juni','juli','augusti','september','oktober','november','december']
+
 def faq_html(faq):
     return ''.join(f'<h2>{html.escape(q)}</h2>\n<p>{html.escape(a)}</p>\n' for q, a in faq)
 
@@ -226,7 +303,7 @@ PAGES = {
 <p class="muted">Skollagen (2010:800) 3 kap. 5 och 7 §§. Skolverket: Kommentarer till Skolverkets allmänna råd om arbete med extra anpassningar, särskilt stöd och åtgärdsprogram (2022). Skolverket: Introduktion till modul NPF och tillgänglig utbildning (2024). Skolverkets lärportal: Extra anpassningar i matematikundervisningen (2019).</p>
 <div class="btns"><a class="btn" href="https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/skollag-2010800_sfs-2010-800/">Skollagen</a><a class="btn" href="https://www.skolverket.se/download/18.66960151804bed21fd2c46/1656325658474/pdf10021.pdf">Skolverkets kommentarer (2022)</a><a class="btn" href="https://skolverket.se/download/18.3843b3d6190098a6c74af/1718195803945/Introduktion%20till%20modul%20NPF%20och%20tillg%C3%A4nglig%20utbildning.pdf">Skolverket om NPF (2024)</a><a class="btn" href="https://larportalen.skolverket.se/api/resource/P03WCPLAR120546">Skolverkets lärportal (2019)</a></div>""",
     faq=EA_FAQ,
-    btns=[('Läs upp text nu', '/'), ('Hjälpmedel vid dyslexi', '/dyslexi'), ('Talsyntes på svenska', '/talsyntes')]),
+    btns=[('Läs upp text nu', '/'), ('Hjälpmedel vid dyslexi', '/dyslexi'), ('Talsyntes på svenska', '/talsyntes'), ('TorTalk, ClaroRead, AppWriter, IntoWords jämförda', '/talsyntes-jamforelse')]),
   '/ai-rost': dict(
     title='Svensk AI-röst gratis – gör en ljudfil av text | Uppläsaren',
     desc='Gör om svensk text till en MP3-fil med AI-röst, gratis och utan konto. Rösten körs i webbläsaren, så texten laddas aldrig upp.',
@@ -273,7 +350,31 @@ PAGES = {
 <div class="box">Tjänster som gör om bild till text skickar ofta bilden till en server. I Uppläsaren läses bilden i din egen webbläsare.</div>
 {faq_html(IMG_FAQ)}""",
     faq=IMG_FAQ,
-    btns=[('Läs text i en bild nu', '/'), ('Läs upp PDF', '/las-upp-pdf'), ('Text till tal på svenska', '/text-till-tal'), ('Hjälpmedel vid dyslexi', '/dyslexi')]),
+    btns=[('Läs text i en bild nu', '/'), ('Läs upp PDF', '/las-upp-pdf'), ('Text till tal på svenska', '/text-till-tal'), ('Hjälpmedel vid dyslexi', '/dyslexi')]),  '/talsyntes-jamforelse': dict(
+    title='TorTalk, ClaroRead, AppWriter, IntoWords: pris, jämförelse',
+    desc='Talsyntes för svenska: TorTalk, ClaroRead, AppWriter, IntoWords jämförda. Pris, plattformar, uppläsning av bilder. Med källor och datum. Uppläsaren är ett gratis alternativ.',
+    h1='Talsyntes jämförd: TorTalk, ClaroRead, AppWriter, IntoWords',
+    body=f"""<p class="lead cmpOld">TorTalk är den enda av de fyra talsynteserna som visar pris för privatpersoner: 69 kronor i månaden för Windows eller Mac, 29 kronor i månaden för mobilapparna. IntoWords ger pris i en offert. För ClaroRead samt AppWriter hittade vi inget pris. Uppläsaren är gratis och läser upp svensk text utan att texten lämnar datorn.</p>
+<h2 class="cmpOld">Programmen jämförda</h2>
+{cmp_html()}
+<h2>När passar ett annat program bättre?</h2>
+<ul>
+<li>Behöver du ordförslag eller tal till text passar AppWriter bättre. Behöver du stavningsstöd finns ClaroRead med stavning samt IntoWords. Uppläsaren läser bara upp.</li>
+<li>Vill du ha en app i mobilen finns TorTalk samt IntoWords för iPhone och Android. AppWriter finns för iPhone och iPad.</li>
+<li>Vill du ha ett installerat program som fungerar utan nät finns IntoWords för Windows samt Mac.</li>
+<li>Behöver du andra språk än svenska har TorTalk många fler röster.</li>
+<li>Har skolan eller högskolan redan en licens är det oftast enklast att använda den.</li>
+</ul>
+<h2>När passar Uppläsaren?</h2>
+<ul>
+<li>När texten inte får lämna datorn, till exempel elevtexter, prov eller avtal.</li>
+<li>När du vill börja direkt utan konto, installation eller kostnad.</li>
+<li>På Chromebook och andra datorer där du inte kan installera program.</li>
+</ul>
+<div class="cmpOld">{faq_html(CMP_FAQ)}</div>
+<p class="muted">Källor: TorTalk (tortalk.se), Everway (everway.com/sv-se, shop.oribi.se), Vitec MV (vitec-mv.com/se), Chrome Web Store, App Store, Eskilstuna kommun, Högskolan i Borås (hb.se), Stockholms universitet (su.se), Karlstads universitet (kau.se). Kontrollerat den 10 december 2026.</p>""",
+    faq=CMP_FAQ,
+    btns=[('Prova Uppläsaren gratis', '/'), ('Extra anpassningar i skolan', '/extra-anpassningar'), ('Hjälpmedel vid dyslexi', '/dyslexi'), ('Text från bild', '/text-fran-bild')]),
 }
 
 def llms():
@@ -293,13 +394,20 @@ Pris: gratis, utan konto och utan reklam. Priset gäller den {PRICE_DATE}.
 - [Extra anpassningar]({SITE}/extra-anpassningar): uppläsning med talsyntes som extra anpassning i skolan.
 - [Svensk AI-röst gratis]({SITE}/ai-rost): gör en MP3-fil av text utan att texten laddas upp.
 - [Läs upp PDF]({SITE}/las-upp-pdf): få PDF, Word, ODT och RTF upplästa på svenska.
+- [TorTalk, ClaroRead, AppWriter och IntoWords jämförda]({SITE}/talsyntes-jamforelse): pris, plattformar och bildläsning med källor, och när ett annat program passar bättre.
 - [Text från bild]({SITE}/text-fran-bild): läs in text från en skärmbild eller ett foto och få den uppläst. Bilden lämnar aldrig datorn.
 - [Integritetspolicy]({SITE}/integritet): texten lämnar aldrig datorn; ingen spårning.
 """
 
 URLS = ['/', *PAGES, '/integritet']
 
+def cmp_age_warning():
+    import datetime
+    age = (datetime.date.today() - datetime.date.fromisoformat(CMP_CHECKED)).days
+    if age > 75: print(f'VARNING: jämförelsen kontrollerades för {age} dagar sedan. Kontrollera uppgifterna i CMP och uppdatera CMP_CHECKED.')
+
 def main(out):
+    cmp_age_warning()
     # Textsidorna, llms.txt och integritetspolicyn säger "ingen statistik, ingen spårning". Slås räkningen på måste de skrivas om först.
     if CFG.get('statsUrl'):
         sys.exit('statsUrl är satt i config.json, men textsidorna och integritet.html lovar att ingen statistik samlas in. Skriv om dem först.')
