@@ -1326,9 +1326,10 @@ try {
   }
   async function pdfText(buf) {
     const lib = await pdfLib();
-    // isEvalSupported: false stänger vägen för elak kod i PDF-typsnitt (CVE-2024-4367). Sidan ritas aldrig, bara texten hämtas.
+    // isEvalSupported: false stänger vägen för elak kod i PDF-typsnitt (CVE-2024-4367).
+    // Sidor utan text (inskannade) ritas och läses med bildläsaren, allt i webbläsaren.
     const task = lib.getDocument({data: new Uint8Array(buf), isEvalSupported: false, disableFontFace: true, useSystemFonts: false});
-    const pages = [];
+    const pages = [], MAX_OCR = 40;
     try {
       const pdf = await task.promise;
       for (let i = 1; i <= pdf.numPages; i++) {
@@ -1336,6 +1337,26 @@ try {
         const tc = await page.getTextContent();
         let t = ''; for (const it of tc.items) { t += it.str; if (it.hasEOL) t += '\n'; }
         pages.push(t); page.cleanup();
+      }
+      const empty = pages.map((t, i) => t.trim() ? -1 : i).filter(i => i >= 0);
+      if (empty.length && OCR_BASE) {
+        const todo = empty.slice(0, MAX_OCR);
+        const w = await getOcr();
+        for (let k = 0; k < todo.length; k++) {
+          ocrLabel = 'Läser inskannad sida ' + (k + 1) + ' av ' + todo.length + '…';
+          statusEl.textContent = ocrLabel;
+          const page = await pdf.getPage(todo[k] + 1);
+          const v0 = page.getViewport({scale: 1}), scale = Math.min(3, 2200 / Math.max(v0.width, v0.height));
+          const vp = page.getViewport({scale}), c = document.createElement('canvas');
+          c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+          const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+          await page.render({canvasContext: ctx, viewport: vp}).promise;
+          const {data} = await w.recognize(c);
+          pages[todo[k]] = ocrClean(data.text || '');
+          c.width = c.height = 0; page.cleanup();
+        }
+        if (empty.length > MAX_OCR) showWarn('Bara de första ' + MAX_OCR + ' inskannade sidorna lästes in.');
+        ocrUsed = true;
       }
     } catch (e) {
       if (e && e.name === 'PasswordException') throw new Error('PDF:en är lösenordsskyddad. Spara en kopia utan lösenord och försök igen');
@@ -1348,7 +1369,7 @@ try {
          // Rubriker, punktlistor och rader som börjar med versal får behålla sin radbrytning, liksom svarsalternativ: a) b) c), (a), 1.
          .replace(/([^.!?:;\n])\n(?=[\p{Ll}(])(?!\(?[\p{L}\p{N}]{1,2}[).]\s)/gu, '$1 ').replace(/,\n(?!\n)/g, ', ')
          .replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n');
-    if (!t.trim()) throw new Error('PDF:en innehåller ingen text (troligen en inskannad bild)');
+    if (!t.trim()) throw new Error(OCR_BASE ? 'Hittade ingen text i PDF:en' : 'PDF:en innehåller ingen text (troligen en inskannad bild)');
     return t.trim();
   }
   function rtfText(s) {
@@ -1398,7 +1419,7 @@ try {
   async function openFile(file) {
     if (!file) return;
     const name = file.name.toLowerCase();
-    stop(); showWarn(''); statusEl.textContent = 'Läser ' + file.name + '…';
+    stop(); showWarn(''); ocrUsed = false; statusEl.textContent = 'Läser ' + file.name + '…';
     try {
       if (file.size > MAX_FILE) throw new Error('Filen är för stor (över 100 MB)');
       if (isImage(file)) { await ocrInsert(file, true); return; }
@@ -1416,14 +1437,14 @@ try {
       if (!t) throw new Error('Hittade ingen text i filen');
       if (t.length > 5e6) throw new Error('Texten i filen är för lång för att läsas upp (över 5 miljoner tecken)');
       input.value = t; showEditor(); updStart(); input.scrollTop = 0; input.setSelectionRange(0, 0);
-      statusEl.textContent = file.name + ' öppnad. Tryck på Läs upp';
+      statusEl.textContent = ocrUsed ? 'Texten i den inskannade PDF:en är inläst. Kontrollera den och tryck på Läs upp' : file.name + ' öppnad. Tryck på Läs upp';
     } catch (e) { showWarn('Filen kunde inte öppnas: ' + (e.message || e)); statusEl.textContent = 'Kunde inte öppna filen'; }
   }
   // ---------- text i bilder (OCR) ----------
   // Tesseract körs i webbläsaren. Bilden skickas aldrig någonstans: bara programmet och den svenska modellen hämtas från den egna sajten, en gång.
   const isImage = f => !!f && (/^image\/(png|jpe?g|webp|bmp|gif)$/.test(f.type) || /\.(png|jpe?g|webp|bmp|gif)$/i.test(f.name || ''));
   const OCR_BASE = (TEST && TEST.ocrBase) || (/^https?:$/.test(location.protocol) ? location.origin + '/ocr/' : '');
-  let ocrWorker = null, ocrBusy = false;
+  let ocrWorker = null, ocrBusy = false, ocrLabel = 'Läser texten i bilden…', ocrUsed = false;
   async function blobUrl(url, type) {
     const r = await fetch(url, {credentials: 'omit'}); if (!r.ok) throw new Error('kunde inte hämta bildläsaren (' + r.status + ')');
     return URL.createObjectURL(new Blob([await r.arrayBuffer()], {type}));
@@ -1440,7 +1461,7 @@ try {
     const corePath = (await blobUrl(OCR_BASE + (simd ? 'tesseract-core-simd-lstm.wasm.js' : 'tesseract-core-lstm.wasm.js'), 'text/javascript')) + '#core.js';
     ocrWorker = await Tesseract.createWorker('swe', 1, {
       workerPath, corePath, workerBlobURL: false, langPath: new URL(OCR_BASE, location.href).href.replace(/\/$/, ''), gzip: true,
-      logger: m => { if (m.status === 'recognizing text') statusEl.textContent = 'Läser texten i bilden… ' + Math.round(m.progress * 100) + ' %'; },
+      logger: m => { if (m.status === 'recognizing text') statusEl.textContent = ocrLabel + ' ' + Math.round(m.progress * 100) + ' %'; },
     });
     return ocrWorker;
   }
@@ -1453,7 +1474,7 @@ try {
     if (ocrBusy) return; ocrBusy = true; stop(); showWarn('');
     try {
       const w = await getOcr();
-      statusEl.textContent = 'Läser texten i bilden…';
+      ocrLabel = 'Läser texten i bilden…'; statusEl.textContent = ocrLabel;
       const {data} = await w.recognize(img);
       const t = ocrClean(data.text || '');
       if (!t) throw new Error('Hittade ingen text i bilden');

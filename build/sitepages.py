@@ -103,7 +103,7 @@ TTT_FAQ = [
     ('Är Uppläsaren gratis?', f'Ja. Uppläsaren är gratis, utan konto och utan reklam. Priset gäller den {PRICE_DATE}.'),
     ('Skickas texten till en server?', 'Nej. All uppläsning sker i din webbläsare. Från webbplatsen hämtas bara röstfilen, listan över röster och bildläsaren om du läser text i en bild. Inget av det innehåller text från dig.'),
     ('Fungerar det utan internet?', 'Ja, när rösten är hämtad och sidan är öppen. Första gången hämtas rösten (cirka 60 MB). Sedan kan du stänga av internet och fortsätta läsa upp. För att öppna sidan igen behöver du internet.'),
-    ('Kan jag få en PDF eller ett Word-dokument uppläst?', 'Ja. Uppläsaren öppnar Word (.docx), PDF, OpenDocument (.odt), RTF och vanliga textfiler. Text i en bild eller skärmbild kan också läsas upp. En inskannad PDF går inte att öppna direkt, men en skärmbild av sidan fungerar.'),
+    ('Kan jag få en PDF eller ett Word-dokument uppläst?', 'Ja. Uppläsaren öppnar Word (.docx), PDF, OpenDocument (.odt), RTF och vanliga textfiler. Text i en bild, en skärmbild eller en inskannad PDF kan också läsas upp.'),
     ('Kan jag spara uppläsningen som ljudfil?', 'Ja. Knappen Spara som ljud gör en MP3-fil av hela texten. Den kan du lyssna på i telefonen.'),
     ('Vilka röster finns?', 'Det finns två svenska röster: NST och Alma. Du väljer röst och hastighet i verktygsfältet. Rösterna är AI-röster från det fria projektet Piper.'),
     ('Klarar rösten förkortningar och engelska ord?', 'Ja, de vanliga. Uppläsaren läser ut förkortningar, mått och klockslag som ord. Några exempel: 2 dl, 1 msk, t.ex., kl. 8.15. Engelska ord som mail, Teams och YouTube uttalas som de brukar sägas på svenska.'),
@@ -140,7 +140,7 @@ AI_FAQ = [
 IMG_FAQ = [
     ('Hur gör jag om en bild till text?', 'Ta en skärmbild eller öppna bilden i Uppläsaren. Texten i bilden läses in i rutan. Där kan du läsa upp den, rätta den eller kopiera den.'),
     ('Laddas bilden upp till en server?', 'Nej. Texten läses ut ur bilden i din webbläsare. Bilden lämnar aldrig datorn. Första gången hämtas bildläsaren från upplasaren.se (cirka 6,5 MB). Den innehåller ingenting från dig.'),
-    ('Vilka bilder fungerar?', 'Skärmbilder, inskannade sidor och foton av tryckt text i PNG, JPG, WebP, BMP eller GIF. Bäst blir det med rak text i bra ljus.'),
+    ('Vilka bilder fungerar?', 'Skärmbilder, foton av tryckt text och inskannade PDF:er. Bildfiler kan vara PNG, JPG, WebP, BMP eller GIF. Bäst blir det med rak text i bra ljus.'),
     ('Kan handskriven text läsas upp?', 'Nej. Bildläsaren klarar tryckt text men inte handskrift.'),
     ('Kostar det något?', f'Nej. Uppläsaren är gratis, utan konto och utan reklam. Priset gäller den {PRICE_DATE}.'),
     ('Vilken teknik används?', 'Bildläsaren är Tesseract, ett fritt program för textigenkänning (OCR) med en svensk modell. Det körs i webbläsaren.'),
@@ -148,7 +148,7 @@ IMG_FAQ = [
 PDF_FAQ = [
     ('Hur får jag en PDF uppläst?', 'Öppna upplasaren.se, tryck på Öppna fil och välj PDF:en. Tryck sedan på Läs upp. Ordet som läses markeras i texten.'),
     ('Laddas PDF:en upp till en server?', 'Nej. Filen öppnas i din webbläsare och lämnar aldrig datorn.'),
-    ('Kan en inskannad PDF läsas upp?', 'Inte direkt. Är sidorna bara bilder säger Uppläsaren att filen troligen är en inskannad bild. Ta då en skärmbild av sidan och klistra in den i Uppläsaren. Texten i bilden läses in och kan sedan läsas upp.'),
+    ('Kan en inskannad PDF läsas upp?', 'Ja. Sidor som bara är bilder läses med bildläsaren, upp till 40 sidor per fil. Det tar några sekunder per sida, och filen lämnar aldrig datorn. Handskrift går inte att läsa.'),
     ('Fungerar lösenordsskyddade PDF:er?', 'Nej. Spara en kopia utan lösenord och öppna den i stället.'),
     ('Vilka andra filer kan läsas upp?', 'Word (.docx), OpenDocument (.odt), RTF och vanliga textfiler. Du kan också klistra in text eller en skärmbild.'),
 ]
@@ -254,7 +254,7 @@ PAGES = {
 <li>Välj PDF:en. Texten hämtas ur filen och visas i Uppläsaren.</li>
 <li>Tryck på Läs upp. Ordet som läses markeras, och du kan trycka på ett ord för att börja därifrån.</li>
 </ol>
-<p>Ord som är avstavade vid radslut sätts ihop igen, så att de läses som hela ord. Är texten uppdelad i spalter eller tabeller kan ordningen ibland bli fel.</p>
+<p>Ord som är avstavade vid radslut sätts ihop igen, så att de läses som hela ord. Är texten uppdelad i spalter eller tabeller kan ordningen ibland bli fel. Är PDF:en inskannad läses sidorna med bildläsaren.</p>
 {faq_html(PDF_FAQ)}""",
     faq=PDF_FAQ,
     btns=[('Öppna en PDF nu', '/'), ('Text från bild', '/text-fran-bild'), ('Text till tal på svenska', '/text-till-tal'), ('Gör ljudfil av text', '/ai-rost'), ('Talsyntes på svenska', '/talsyntes')]),
