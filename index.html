@@ -216,7 +216,7 @@
   <button id="clear"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg>Rensa</button>
   <button class="mobileOnly" id="schoolBtn2"><svg class="ic" aria-hidden="true"><use href="#i-school"/></svg>För skolor</button>
   <button class="mobileOnly" id="aboutBtn2"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>Om och källor</button>
-  <input type="file" id="fileIn" accept=".docx,.odt,.pdf,.txt,.md,.rtf,.png,.jpg,.jpeg,.webp,.bmp,image/png,image/jpeg,image/webp,image/bmp,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text" hidden>
+  <input type="file" id="fileIn" accept=".docx,.odt,.pdf,.txt,.md,.rtf,.png,.jpg,.jpeg,.webp,.bmp,.gif,image/png,image/jpeg,image/webp,image/bmp,image/gif,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text" hidden>
 </div>
 <div id="look" class="lex" hidden>
   <div class="lexHead"><b>Läsläge</b><button class="mobileOnly panelClose" data-btn="lookBtn"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>Stäng</button><span class="muted">Dina val sparas i webbläsaren.</span></div>
@@ -290,7 +290,7 @@
   <h2 id="privH">Texten lämnar aldrig datorn</h2>
   <ul>
     <li>Rösten körs här i webbläsaren. Texten skickas aldrig till någon server och sparas inte.</li>
-    <li>Sidan får bara hämta röstfilen. Webbläsaren stoppar all annan nätverkstrafik från sidan.</li>
+    <li>Sidan får bara hämta röstfilen och, om du läser text i en bild, bildläsaren. Webbläsaren stoppar all annan nätverkstrafik från sidan.</li>
     <li>Det finns inget konto, inga kakor och ingen statistik om vad du läser.</li>
   </ul>
   <h3>Testa själv</h3>
@@ -307,7 +307,7 @@
 <dialog id="aboutDlg" class="dlg">
   <h2>Om Uppläsaren</h2>
   <h3>Integritet</h3>
-  <p>Texten du klistrar in bearbetas bara i din webbläsare. Den skickas aldrig någonstans och sparas inte. Sidan får bara hämta röstmodeller. All annan nätverkstrafik är spärrad.</p>
+  <p>Texten du klistrar in bearbetas bara i din webbläsare. Den skickas aldrig någonstans och sparas inte. Sidan får bara hämta röstmodeller och bildläsaren. All annan nätverkstrafik är spärrad.</p>
   <p id="statsInfo">Vi räknar anonymt hur många som öppnar sidan och startar en uppläsning. Ingen text, inga kakor och inget som visar vem du är skickas.</p>
   <h3>Byggd med fri programvara</h3>
   <ul>
@@ -315,6 +315,7 @@
     <li><b>espeak-ng</b> och <b>piper-phonemize</b> (uttal, GPL-3.0)</li>
     <li><b>ONNX Runtime Web</b> (Microsoft, MIT)</li>
     <li><b>PDF.js</b> 4.10 (Mozilla, Apache 2.0) för att öppna PDF-filer, och <b>lamejs</b> (LGPL-3.0) för MP3-filer</li>
+    <li><b>Tesseract</b> och <b>Tesseract.js</b> (Apache 2.0) med svensk modell för att läsa text i bilder</li>
     <li><b>Folkets lexikon</b> (Viggo Kann och Joachim Hollman, KTH) via ipa-dict, uttalsordlista under CC BY-SA 2.5. Vår bearbetade ordlista delas under samma licens.</li>
   </ul>
   <p>Uppläsaren är fri programvara under GPL-3.0.</p>

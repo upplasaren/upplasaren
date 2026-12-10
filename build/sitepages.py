@@ -101,9 +101,9 @@ def page(path, title, desc, h1, body, faq=None, btns=()):
 TTT_FAQ = [
     ('Hur får jag en text uppläst på svenska?', 'Öppna upplasaren.se, klistra in texten eller öppna en fil och tryck på Läs upp. Ordet som läses markeras i texten.'),
     ('Är Uppläsaren gratis?', f'Ja. Uppläsaren är gratis, utan konto och utan reklam. Priset gäller den {PRICE_DATE}.'),
-    ('Skickas texten till en server?', 'Nej. All uppläsning sker i din webbläsare. Från webbplatsen hämtas bara röstfilen och listan över röster. Inget av det innehåller text från dig.'),
+    ('Skickas texten till en server?', 'Nej. All uppläsning sker i din webbläsare. Från webbplatsen hämtas bara röstfilen, listan över röster och bildläsaren om du läser text i en bild. Inget av det innehåller text från dig.'),
     ('Fungerar det utan internet?', 'Ja, när rösten är hämtad och sidan är öppen. Första gången hämtas rösten (cirka 60 MB). Sedan kan du stänga av internet och fortsätta läsa upp. För att öppna sidan igen behöver du internet.'),
-    ('Kan jag få en PDF eller ett Word-dokument uppläst?', 'Ja. Uppläsaren öppnar Word (.docx), PDF, OpenDocument (.odt), RTF och vanliga textfiler. En inskannad PDF som bara är en bild går inte att läsa upp.'),
+    ('Kan jag få en PDF eller ett Word-dokument uppläst?', 'Ja. Uppläsaren öppnar Word (.docx), PDF, OpenDocument (.odt), RTF och vanliga textfiler. Text i en bild eller skärmbild kan också läsas upp. En inskannad PDF går inte att öppna direkt, men en skärmbild av sidan fungerar.'),
     ('Kan jag spara uppläsningen som ljudfil?', 'Ja. Knappen Spara som ljud gör en MP3-fil av hela texten. Den kan du lyssna på i telefonen.'),
     ('Vilka röster finns?', 'Det finns två svenska röster: NST och Alma. Du väljer röst och hastighet i verktygsfältet. Rösterna är AI-röster från det fria projektet Piper.'),
     ('Klarar rösten förkortningar och engelska ord?', 'Ja, de vanliga. Uppläsaren läser ut förkortningar, mått och klockslag som ord. Några exempel: 2 dl, 1 msk, t.ex., kl. 8.15. Engelska ord som mail, Teams och YouTube uttalas som de brukar sägas på svenska.'),
@@ -113,7 +113,7 @@ DYS_FAQ = [
     ('Kan elevtexter läsas upp utan att de skickas iväg?', 'Ja. Texten läses upp i din webbläsare och lämnar aldrig datorn. Därför passar Uppläsaren för elevtexter och andra känsliga texter.'),
     ('Kan texten göras lättare att läsa?', 'Ja. I läsläget väljer du luftigare text, kortare rader, läslinjal och bakgrundsfärg. Typsnitt och textstorlek byter du i verktygsfältet.'),
     ('Kan jag rätta uttalet av namn?', 'Ja. I den egna uttalslistan skriver du ordet och hur det ska låta, till exempel Nguyen som Ngujen.'),
-    ('Fungerar Uppläsaren vid andra läs- och skrivsvårigheter?', 'Ja. Uppläsaren passar alla som har lättare att lyssna än att läsa. Du behöver varken diagnos eller konto.'),
+    ('Fungerar Uppläsaren vid andra läs- och skrivsvårigheter?', 'Ja. Uppläsaren passar alla som har lättare att lyssna än att läsa. Du behöver varken diagnos eller konto.'),    ('Kostar Uppläsaren något?', f'Nej. Uppläsaren är gratis, utan konto och utan reklam. Priset gäller den {PRICE_DATE}.'),
 ]
 
 TAL_FAQ = [
@@ -137,12 +137,20 @@ AI_FAQ = [
     ('Kan jag välja hastighet?', 'Ja. Du väljer hastighet i verktygsfältet innan du sparar. Ljudfilen får samma hastighet.'),
     ('Kan rösten låta som en viss person?', 'Nej. Uppläsaren har två färdiga röster och kan inte härma en röst. För det behövs en tjänst som klonar röster.'),
 ]
+IMG_FAQ = [
+    ('Hur gör jag om en bild till text?', 'Ta en skärmbild eller öppna bilden i Uppläsaren. Texten i bilden läses in i rutan. Där kan du läsa upp den, rätta den eller kopiera den.'),
+    ('Laddas bilden upp till en server?', 'Nej. Texten läses ut ur bilden i din webbläsare. Bilden lämnar aldrig datorn. Första gången hämtas bildläsaren från upplasaren.se (cirka 6,5 MB). Den innehåller ingenting från dig.'),
+    ('Vilka bilder fungerar?', 'Skärmbilder, inskannade sidor och foton av tryckt text i PNG, JPG, WebP, BMP eller GIF. Bäst blir det med rak text i bra ljus.'),
+    ('Kan handskriven text läsas upp?', 'Nej. Bildläsaren klarar tryckt text men inte handskrift.'),
+    ('Kostar det något?', f'Nej. Uppläsaren är gratis, utan konto och utan reklam. Priset gäller den {PRICE_DATE}.'),
+    ('Vilken teknik används?', 'Bildläsaren är Tesseract, ett fritt program för textigenkänning (OCR) med en svensk modell. Det körs i webbläsaren.'),
+]
 PDF_FAQ = [
     ('Hur får jag en PDF uppläst?', 'Öppna upplasaren.se, tryck på Öppna fil och välj PDF:en. Tryck sedan på Läs upp. Ordet som läses markeras i texten.'),
     ('Laddas PDF:en upp till en server?', 'Nej. Filen öppnas i din webbläsare och lämnar aldrig datorn.'),
-    ('Kan en inskannad PDF läsas upp?', 'Nej, inte om sidorna bara är bilder. Uppläsaren säger då att filen troligen är en inskannad bild. Kör först textigenkänning (OCR) i ett annat program.'),
+    ('Kan en inskannad PDF läsas upp?', 'Inte direkt. Är sidorna bara bilder säger Uppläsaren att filen troligen är en inskannad bild. Ta då en skärmbild av sidan och klistra in den i Uppläsaren. Texten i bilden läses in och kan sedan läsas upp.'),
     ('Fungerar lösenordsskyddade PDF:er?', 'Nej. Spara en kopia utan lösenord och öppna den i stället.'),
-    ('Vilka andra filer kan läsas upp?', 'Word (.docx), OpenDocument (.odt), RTF och vanliga textfiler. Du kan också klistra in text direkt.'),
+    ('Vilka andra filer kan läsas upp?', 'Word (.docx), OpenDocument (.odt), RTF och vanliga textfiler. Du kan också klistra in text eller en skärmbild.'),
 ]
 
 def faq_html(faq):
@@ -150,14 +158,14 @@ def faq_html(faq):
 
 PAGES = {
   '/text-till-tal': dict(
-    title='Text till tal på svenska – läs upp text gratis | Uppläsaren',
-    desc='Gör om svensk text till tal direkt i webbläsaren. Gratis och utan konto. Texten lämnar aldrig datorn. Läs upp inklistrad text, Word och PDF.',
-    h1='Text till tal på svenska',
+    title='Text till tal på svenska – gratis uppläsning av text | Uppläsaren',
+    desc='Uppläsning av text på svenska direkt i webbläsaren. Gratis och utan konto. Texten lämnar aldrig datorn. Läs upp inklistrad text, Word, PDF och bilder.',
+    h1='Text till tal på svenska: uppläsning av text',
     body=f"""<p class="lead">Uppläsaren gör om svensk text till tal direkt i din webbläsare, gratis och utan konto. Texten lämnar aldrig datorn. Därför kan du få elevtexter, avtal eller mejl upplästa utan att något skickas iväg.</p>
 <div class="box">Tjänster för text till tal på nätet skickar ofta texten till en server. Uppläsaren gör hela jobbet på din egen dator.</div>
 {faq_html(TTT_FAQ)}""",
     faq=TTT_FAQ,
-    btns=[('Läs upp text nu', '/'), ('Talsyntes på svenska', '/talsyntes'), ('Läs upp PDF', '/las-upp-pdf'), ('Gör ljudfil av text', '/ai-rost'), ('Hjälpmedel vid dyslexi', '/dyslexi'), ('Integritetspolicy', '/integritet')]),
+    btns=[('Läs upp text nu', '/'), ('Talsyntes på svenska', '/talsyntes'), ('Läs upp PDF', '/las-upp-pdf'), ('Text från bild', '/text-fran-bild'), ('Gör ljudfil av text', '/ai-rost'), ('Hjälpmedel vid dyslexi', '/dyslexi'), ('Integritetspolicy', '/integritet')]),
   '/dyslexi': dict(
     title='Hjälpmedel vid dyslexi: läs upp text på svenska | Uppläsaren',
     desc='Gratis hjälpmedel vid dyslexi: Uppläsaren läser upp svensk text och markerar ordet som läses. Texten lämnar aldrig datorn, så elevtexter kan läsas upp tryggt.',
@@ -169,12 +177,13 @@ PAGES = {
 <li>Meningen och ordet som läses markeras, så att du kan följa med i texten.</li>
 <li>Läsläget ger luftigare text, kortare rader och en läslinjal.</li>
 <li>Du kan välja typsnitt, textstorlek och bakgrundsfärg.</li>
+<li>Text i en bild eller skärmbild kan läsas in och läsas upp.</li>
 </ul>
 {faq_html(DYS_FAQ)}<h2>För lärare och skolor</h2>
 <p>Som lärare kan du få elevtexter upplästa utan att texterna lämnar datorn. Inga elevtexter skickas till oss.</p>
 <p>Vill ni använda Uppläsaren på hela skolan? Vi tar fram en skollicens. Med den ska Uppläsaren vara förinstallerad på skolans datorer. Skolan ska också få en gemensam uttalslista för elevnamn. Skriv till <!--email_off-->{CFG.get('contactEmail')}<!--/email_off--> om ni vill veta mer. Ni kan också trycka på För skolor i Uppläsaren.</p>""",
     faq=DYS_FAQ,
-    btns=[('Läs upp text nu', '/'), ('Text till tal på svenska', '/text-till-tal'), ('Extra anpassningar i skolan', '/extra-anpassningar'), ('Talsyntes på svenska', '/talsyntes'), ('Integritetspolicy', '/integritet')]),
+    btns=[('Läs upp text nu', '/'), ('Text till tal på svenska', '/text-till-tal'), ('Extra anpassningar i skolan', '/extra-anpassningar'), ('Talsyntes på svenska', '/talsyntes'), ('Integritetspolicy', '/integritet'), ('Text från bild', '/text-fran-bild')]),
   '/talsyntes': dict(
     title='Talsyntes på svenska: så fungerar det | Uppläsaren',
     desc='Talsyntes gör om skriven text till tal. Så fungerar svensk talsyntes, var den finns och hur du provar den gratis i webbläsaren utan att texten lämnar datorn.',
@@ -248,7 +257,23 @@ PAGES = {
 <p>Ord som är avstavade vid radslut sätts ihop igen, så att de läses som hela ord. Är texten uppdelad i spalter eller tabeller kan ordningen ibland bli fel.</p>
 {faq_html(PDF_FAQ)}""",
     faq=PDF_FAQ,
-    btns=[('Öppna en PDF nu', '/'), ('Text till tal på svenska', '/text-till-tal'), ('Gör ljudfil av text', '/ai-rost'), ('Talsyntes på svenska', '/talsyntes')]),
+    btns=[('Öppna en PDF nu', '/'), ('Text från bild', '/text-fran-bild'), ('Text till tal på svenska', '/text-till-tal'), ('Gör ljudfil av text', '/ai-rost'), ('Talsyntes på svenska', '/talsyntes')]),
+  '/text-fran-bild': dict(
+    title='Bild till text – få text från bild, gratis | Uppläsaren',
+    desc='Gör om en bild eller skärmbild till text. Lyssna på texten på svenska eller kopiera den. Gratis och utan konto. Bilden lämnar aldrig datorn.',
+    h1='Bild till text: få texten uppläst eller kopierad',
+    body=f"""<p class="lead">Klistra in en skärmbild eller öppna en bild i Uppläsaren, så görs bilden om till text. Sedan kan du lyssna på texten eller kopiera den. Det är gratis, och bilden lämnar aldrig datorn.</p>
+<h2>Så får du text från en bild</h2>
+<ol>
+<li>Ta en skärmbild med Windows + Skift + S, eller ta ett foto av texten.</li>
+<li>Öppna upplasaren.se och tryck på Klistra in skärmbild. En bildfil öppnar du med Öppna fil eller drar in i rutan.</li>
+<li>Texten i bilden läses in i rutan. Läs igenom den och tryck på Läs upp. Du kan också markera texten och kopiera den.</li>
+</ol>
+<p>Rader som bryts i bilden sätts ihop, så att uppläsningen flyter bättre. En rubrik på egen rad får stå kvar. Avstavade ord sätts ihop igen.</p>
+<div class="box">Tjänster som gör om bild till text skickar ofta bilden till en server. I Uppläsaren läses bilden i din egen webbläsare.</div>
+{faq_html(IMG_FAQ)}""",
+    faq=IMG_FAQ,
+    btns=[('Läs text i en bild nu', '/'), ('Läs upp PDF', '/las-upp-pdf'), ('Text till tal på svenska', '/text-till-tal'), ('Hjälpmedel vid dyslexi', '/dyslexi')]),
 }
 
 def llms():
@@ -261,13 +286,14 @@ Uppläsaren passar dig som har dyslexi eller andra läs- och skrivsvårigheter. 
 Pris: gratis, utan konto och utan reklam. Priset gäller den {PRICE_DATE}.
 
 ## Sidor
-- [Uppläsaren]({SITE}/): själva verktyget. Klistra in text eller öppna Word, PDF, ODT, RTF eller textfil och tryck Läs upp.
+- [Uppläsaren]({SITE}/): själva verktyget. Klistra in text eller en skärmbild, eller öppna Word, PDF, ODT, RTF, textfil eller bild, och tryck Läs upp.
 - [Text till tal på svenska]({SITE}/text-till-tal): hur det fungerar, röster, filer, MP3 och vanliga frågor.
 - [Hjälpmedel vid dyslexi]({SITE}/dyslexi): uppläsning med markering, läsläge och den skollicens vi tar fram.
 - [Talsyntes på svenska]({SITE}/talsyntes): vad talsyntes är, hur den fungerar och var den finns.
 - [Extra anpassningar]({SITE}/extra-anpassningar): uppläsning med talsyntes som extra anpassning i skolan.
 - [Svensk AI-röst gratis]({SITE}/ai-rost): gör en MP3-fil av text utan att texten laddas upp.
 - [Läs upp PDF]({SITE}/las-upp-pdf): få PDF, Word, ODT och RTF upplästa på svenska.
+- [Text från bild]({SITE}/text-fran-bild): läs in text från en skärmbild eller ett foto och få den uppläst. Bilden lämnar aldrig datorn.
 - [Integritetspolicy]({SITE}/integritet): texten lämnar aldrig datorn; ingen spårning.
 """
 
