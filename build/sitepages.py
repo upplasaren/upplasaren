@@ -32,7 +32,7 @@ def app_head():
     """Det som startsidan (appen) får i <head>. build.py lägger in det i index.html."""
     return (f'<title>{html.escape(APP_TITLE)}</title>\n<meta name="description" content="{html.escape(APP_DESC)}">\n'
             f'<meta property="og:title" content="{html.escape(APP_TITLE)}">\n<meta property="og:description" content="{html.escape(DESC)}">\n'
-            f'<meta property="og:url" content="{SITE}/">\n<meta property="og:type" content="website">\n<meta property="og:locale" content="sv_SE">\n'
+            f'<meta property="og:url" content="{SITE}/">\n<meta property="og:type" content="website">\n<meta property="og:locale" content="sv_SE">\n<meta property="og:image" content="{SITE}/img/upplasaren.jpg">\n'
             f'<script type="application/ld+json">{jsonld([ORG, APP])}</script>'
             + (f'\n<meta name="msvalidate.01" content="{html.escape(CFG["bingVerify"])}">' if CFG.get('bingVerify') else ''))   # Bing Webmaster Tools
 
@@ -58,7 +58,7 @@ p,li{margin:8px 0}
 
 REDIRECT = "<script>(function(){var h=location.hostname;if(h==='www.upplasaren.se'||h==='xn--upplsaren-y2a.se'||h==='www.xn--upplsaren-y2a.se')location.replace('https://upplasaren.se'+location.pathname+location.search+location.hash);})();</script>"
 
-def page(path, title, desc, h1, body, faq=None, btns=()):
+def page(path, title, desc, h1, body, faq=None, btns=(), shot=None):
     url = SITE + path
     web = {'@type': 'WebPage', '@id': url + '#page', 'url': url, 'name': title, 'description': desc, 'inLanguage': 'sv',
            'isPartOf': {'@type': 'WebSite', '@id': SITE + '/#site', 'url': SITE + '/', 'name': 'Uppläsaren'}, 'about': {'@id': SITE + '/#app'}, 'dateModified': TODAY}
@@ -66,7 +66,8 @@ def page(path, title, desc, h1, body, faq=None, btns=()):
     if faq:
         graph.append({'@type': 'FAQPage', '@id': url + '#faq', 'isPartOf': {'@id': url + '#page'}, 'mainEntity': [{'@type': 'Question', 'name': q, 'acceptedAnswer': {'@type': 'Answer', 'text': a}} for q, a in faq]})
     i = body.find('</p>') + 4   # skärmbild av verktyget direkt efter ingressen
-    body = body[:i] + '\n<img class="shot" src="/img/upplasaren.jpg" width="1200" height="351" alt="Uppläsaren läser upp en text. Ordet som läses är markerat i gult och meningen i blått.">\n<p class="shotcap">Så ser Uppläsaren ut när den läser upp.</p>' + body[i:]
+    img, alt, cap = shot or ('upplasaren.jpg', 'Uppläsaren läser upp en text. Ordet som läses är markerat i gult och meningen i blått.', 'Så ser Uppläsaren ut när den läser upp.')
+    body = body[:i] + f'\n<img class="shot" src="/img/{img}" width="1200" height="351" alt="{html.escape(alt)}">\n<p class="shotcap">{html.escape(cap)}</p>' + body[i:]
     b = ''.join(f'<a class="btn{" primary" if i == 0 else ""}" href="{h}">{html.escape(t)}</a>' for i, (t, h) in enumerate(btns))
     return f"""<!doctype html>
 <html lang="sv">
@@ -83,6 +84,7 @@ def page(path, title, desc, h1, body, faq=None, btns=()):
 <meta property="og:url" content="{url}">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="sv_SE">
+<meta property="og:image" content="{SITE}/img/{img}">
 <script type="application/ld+json">{jsonld(graph)}</script>
 <style>{CSS}</style>
 </head>
@@ -139,6 +141,10 @@ AI_FAQ = [
 ]
 IMG_FAQ = [
     ('Hur gör jag om en bild till text?', 'Ta en skärmbild eller öppna bilden i Uppläsaren. Texten i bilden läses in i rutan. Där kan du läsa upp den, rätta den eller kopiera den.'),
+    ('Hur kopierar jag text från en bild?', 'Klistra in bilden i Uppläsaren. Texten hamnar i rutan. Markera den och kopiera med Ctrl + C.'),
+    ('Blir texten alltid rätt?', 'Nej. Suddiga bilder, små bokstäver och sneda foton kan ge fel. Läs igenom texten och rätta den i rutan innan du använder den.'),
+    ('Kan jag få text från en inskannad PDF?', 'Ja. Öppna PDF:en med Öppna fil. Sidor som bara är bilder läses med bildläsaren, upp till 40 sidor per fil.'),
+    ('Vad är OCR?', 'OCR betyder optisk teckenläsning. Ett program känner igen bokstäverna i en bild, så att du får vanlig text.'),
     ('Laddas bilden upp till en server?', 'Nej. Texten läses ut ur bilden i din webbläsare. Bilden lämnar aldrig datorn. Första gången hämtas bildläsaren från upplasaren.se (cirka 6,5 MB). Den innehåller ingenting från dig.'),
     ('Vilka bilder fungerar?', 'Skärmbilder, foton av tryckt text och inskannade PDF:er. Bildfiler kan vara PNG, JPG, WebP, BMP eller GIF. Bäst blir det med rak text i bra ljus.'),
     ('Kan handskriven text läsas upp?', 'Nej. Bildläsaren klarar tryckt text men inte handskrift.'),
@@ -158,24 +164,29 @@ PDF_FAQ = [
 # Varje uppgift om ett annat program har källa och datum. Efter 75 dagar varnar bygget, efter 90 dagar döljs tabellen av sig själv på sidan.
 CMP_CHECKED = '2026-12-10'
 CMP = [
-  dict(id='upp', name='Uppläsaren', who='F. Rodin Lead Generation & Marketing AB', ini='U', chip='Texten lämnar aldrig datorn',
-       priv='Gratis, utan konto', school='Gratis i dag. En skollicens är på väg.', plat='Webbläsaren (Chrome, Edge), även på Chromebook',
-       img='Ja, bilder, skärmbilder och inskannade PDF:er', more='Bara svenska. Ingen mobilapp. Ingen rättstavning, inga ordförslag.', url='/', src=[]),
-  dict(id='tt', name='TorTalk', who='TorTalk', ini='TT', chip='Öppna priser för privatpersoner',
+  dict(id='upp', name='Uppläsaren', chip='Texten lämnar aldrig datorn',
+       priv='Gratis, utan konto', school='Webbversionen är gratis. En skollicens med förinstallation är på väg.', plat='Webbläsaren (Chrome, Edge), även på Chromebook',
+       lang='Svenska (två röster)', write='Nej', img='Ja, även inskannade PDF:er',
+       more='Rösten hämtas en gång (cirka 60 MB). Läser inte upp direkt i Word eller på webbsidor. Ett tillägg för Chrome är på väg. Ingen mobilapp.', url='/', src=[]),
+  dict(id='tt', name='TorTalk', chip='Öppna priser för privatpersoner',
        priv='69 kr/mån för Windows eller Mac (upp till tre enheter). 29 kr/mån för mobilapparna.', school='Skola eller företag: pris efter organisationens storlek. På jobbet 950 kr per år och enhet, eller offert.',
-       plat='Windows, Mac, iPhone, iPad, Android', img='Ja (OCR)', more='60 röster på 20 språk. Ingen bindningstid. Första månaden på dator kostar 9 kr.',
+       plat='Windows, Mac, iPhone, iPad, Android', lang='60 röster på 20 språk', write='Framgår inte av sajten', img='Ja',
+       more='Ingen bindningstid. Första månaden på dator kostar 9 kr.',
        url='https://tortalk.se/', src=[('Högskolan i Borås', 'https://www.hb.se/en/student/support/it-office/software/tortalk/')]),
-  dict(id='cr', name='ClaroRead', who='Everway', ini='CR', chip='Gratis för studenter på flera lärosäten',
-       priv='Inget pris på Everways svenska sajt', school='Kontakta Everway för pris',
-       plat='Windows, Mac', img='Ja, i ClaroRead Plus: gör tryckta dokument och bild-PDF:er uppläsbara', more='Finns i en version med stavning.',
-       url='https://www.everway.com/sv-se/kundsupport/ladda-ner-claro/', src=[('Everways webbutik', 'https://shop.oribi.se/produkter/lexiflow/'), ('Karlstads universitet', 'https://www.kau.se/en/library/writing-referencing/writing-support/writing-support/claroread-plus'), ('Stockholms universitet', 'https://www.su.se/utbildning/it-for-studenter/licenser-och-program/claroread')]),
-  dict(id='aw', name='AppWriter', who='Everway (tidigare Wizkids)', ini='AW', chip='Tillägg för Chrome och Edge',
+  dict(id='cr', name='ClaroRead', chip='Gratis för studenter på flera lärosäten',
+       priv='Inget pris på leverantörens svenska sajt', school='Kontakta leverantören för pris',
+       plat='Windows, Mac', lang='Framgår inte av sajten', write='Finns i en version med stavning', img='Ja, i ClaroRead Plus: gör tryckta dokument och bild-PDF:er uppläsbara',
+       more='Leverantören säljer också LexiFlow, ett verktygsfält för läsning och skrivning.',
+       url='https://www.everway.com/sv-se/kundsupport/ladda-ner-claro/', src=[('leverantörens webbutik (LexiFlow)', 'https://shop.oribi.se/produkter/lexiflow/'), ('Karlstads universitet', 'https://www.kau.se/en/library/writing-referencing/writing-support/writing-support/claroread-plus'), ('Stockholms universitet', 'https://www.su.se/utbildning/it-for-studenter/licenser-och-program/claroread')]),
+  dict(id='aw', name='AppWriter', chip='Tillägg för Chrome och Edge',
        priv='Inget pris hittat', school='Licens via skolan, till exempel i Eskilstuna kommun',
-       plat='Chrome- och Edge-tillägg, tillägg för Word samt Outlook, iPhone, iPad', img='Ja (OCR)', more='Ordförslag samt tal till text. Appen kräver inloggning.',
+       plat='Tillägg för Chrome, Edge, Word och Outlook. iPhone, iPad', lang='Framgår inte av sajten', write='Ordförslag, tal till text', img='Ja',
+       more='Appen kräver inloggning.',
        url='https://chromewebstore.google.com/detail/appwriter-cloud/lokadhdaghfjbmailhhenifjejpokche', src=[('App Store', 'https://apps.apple.com/se/app/appwriter/id557545530'), ('Eskilstuna kommun', 'https://eskilstuna.se/download/18.4d515a0c188bd8b933b1e863/1712905595271/AppWriter%20talsyntes.pdf')]),
-  dict(id='iw', name='IntoWords', who='Vitec MV', ini='IW', chip='Fungerar offline i Windows och Mac',
+  dict(id='iw', name='IntoWords', chip='Fungerar offline i Windows och Mac',
        priv='Offert via beställningsformulär', school='Offert via beställningsformulär',
-       plat='Windows, Mac, Chrome- och Edge-tillägg, iPhone, iPad, Android', img='Framgår inte av produktsidan', more='Stöd för att läsa, skriva och stava. Tillägget för Chrome och Edge är molnbaserat.',
+       plat='Windows, Mac, Chrome- och Edge-tillägg, iPhone, iPad, Android', lang='Framgår inte av sajten', write='Stöd för att skriva och stava', img='Framgår inte av produktsidan',
+       more='Tillägget för Chrome och Edge är molnbaserat.',
        url='https://www.vitec-mv.com/se/program/intowords/', src=[('Beställ', 'https://www.vitec-mv.com/se/bestaell/')]),
 ]
 
@@ -183,14 +194,16 @@ def cmp_html():
     rows = []
     for c in CMP:
         e = html.escape
-        src = ''.join(f'<a class="btn small" href="{e(u)}" rel="nofollow noopener">{e(t)}</a>' for t, u in c['src'])
+        src = ''.join(f'<a class="btn small" href="{e(u)}" rel="nofollow noopener">Källa: {e(t)}</a>' for t, u in c['src'])
         go = '<a class="btn small primary" href="/">Öppna Uppläsaren</a>' if c['id'] == 'upp' else f'<a class="btn small" href="{e(c["url"])}" rel="nofollow noopener">Till {e(c["name"])}</a>'
         rows.append(f"""<article class="pc{' me' if c['id'] == 'upp' else ''}">
-<div class="ph"><span class="av" aria-hidden="true">{e(c['ini'])}</span><div><h3>{e(c['name'])}</h3><span class="hl">{e(c['chip'])}</span></div></div>
+<div class="ph"><div><h3>{e(c['name'])}</h3><span class="hl">{e(c['chip'])}</span></div></div>
 <dl>
 <dt>Pris för privatpersoner</dt><dd>{e(c['priv'])}</dd>
 <dt>Skola och arbetsplats</dt><dd>{e(c['school'])}</dd>
 <dt>Fungerar på</dt><dd>{e(c['plat'])}</dd>
+<dt>Språk</dt><dd>{e(c['lang'])}</dd>
+<dt>Skrivstöd</dt><dd>{e(c['write'])}</dd>
 <dt>Läser text i bilder</dt><dd>{e(c['img'])}</dd>
 <dt>Övrigt</dt><dd>{e(c['more'])}</dd>
 </dl>
@@ -216,16 +229,20 @@ def cmp_html():
 .btn.small{{padding:7px 12px;font-size:15px}}
 @media (max-width:600px){{.pc dl{{grid-template-columns:1fr;gap:0}}.pc dd{{margin:0 0 8px}}}}
 </style>
-<div id="cmpl" class="cmpl cmpOld">{''.join(rows)}</div>
-<p class="muted" id="cmpChecked">Uppgifterna om de andra programmen kontrollerades hos leverantörerna, i appbutikerna samt hos lärosätena den {checked_sv}. Priser ändras, så kontrollera alltid hos leverantören innan du köper.</p>
-<script>document.addEventListener('DOMContentLoaded',function(){{var d=(Date.now()-Date.parse('{CMP_CHECKED}'))/864e5;if(d>90){{document.querySelectorAll('.cmpOld').forEach(function(e){{e.hidden=true;}});document.getElementById('cmpChecked').textContent='Jämförelsen är äldre än 90 dagar och kontrolleras just nu. Kontrollera priser direkt hos leverantörerna.';}}}});</script>"""
+<div id="cmpl" class="cmpl">{''.join(rows)}</div>
+<div class="btns"><a class="btn primary" href="/">Prova Uppläsaren gratis</a></div>
+<p class="muted" id="cmpChecked">Uppgifterna om de andra programmen kontrollerades hos leverantörerna, i appbutikerna och hos lärosätena den {checked_sv}. Priser ändras, så kontrollera alltid hos leverantören innan du köper.</p>
+<script>document.addEventListener('DOMContentLoaded',function(){{var d=(Date.now()-Date.parse('{CMP_CHECKED}'))/864e5;if(d>90){{var w=document.getElementById('cmpWarn');w.hidden=false;}}}});</script>"""
 
 CMP_FAQ = [
     ('Vad kostar TorTalk?', 'TorTalk kostar 69 kronor i månaden för Windows eller Mac, upp till tre enheter. Mobilapparna kostar 29 kronor i månaden. På jobbet kostar en licens 950 kronor per år och enhet. Skolor och företag får pris efter organisationens storlek.'),
-    ('Vad kostar ClaroRead, AppWriter och IntoWords?', 'Vi hittade inget pris för något av dem. IntoWords ger pris i en offert, även till privatpersoner. Everways webbutik säljer LexiFlow till privatpersoner för 2 118,75 kronor per år inklusive moms.'),
+    ('Är TorTalk gratis?', 'Nej. Första månaden på dator kostar 9 kronor, sedan 69 kronor i månaden. Studenter kan ofta få programmet gratis via sitt lärosäte.'),
+    ('Finns det ett gratis alternativ till TorTalk?', 'Ja. Uppläsaren är gratis och läser upp svensk text i webbläsaren. Den har bara svenska röster och ingen mobilapp.'),
+    ('Vad kostar ClaroRead, AppWriter och IntoWords?', 'Vi hittade inget pris för något av dem. IntoWords ger pris i en offert, även till privatpersoner. Leverantören bakom ClaroRead säljer verktygsfältet LexiFlow till privatpersoner för 2 118,75 kronor per år inklusive moms.'),
+    ('Vilken talsyntes fungerar på Chromebook?', 'Uppläsaren fungerar i webbläsaren på Chromebook. AppWriter och IntoWords finns som tillägg för Chrome.'),
     ('Kan jag få TorTalk eller ClaroRead gratis som student?', 'Det kan du på flera lärosäten. Högskolan i Borås ger studenter båda programmen för egen dator. Stockholms universitet ger ClaroRead. Fråga på ditt lärosäte.'),
-    ('Är Stava Rex en talsyntes?', 'Nej. Stava Rex är ett stavningsprogram, ingen talsyntes. Everways webbutik säljer SkrivaText för stavning till privatpersoner för 2 118,75 kronor per år.'),
-    ('Vilket program passar bäst för skolan?', 'Har skolan redan en licens för något av programmen är det oftast enklast att använda den. Behöver eleven ordförslag passar AppWriter bättre än Uppläsaren. Behöver eleven stavningsstöd finns ClaroRead med stavning samt IntoWords. Uppläsaren passar när texten inte får lämna datorn eller när du vill börja utan kostnad.'),
+    ('Är Stava Rex en talsyntes?', 'Nej. Stava Rex är ett stavningsprogram, ingen talsyntes. Samma leverantör säljer i sin webbutik också SkrivaText, ett program för stavning och grammatik, till privatpersoner för 2 118,75 kronor per år.'),
+    ('Vilket program passar bäst för skolan?', 'Har skolan redan en licens för något av programmen är det oftast enklast att använda den. Behöver eleven ordförslag passar AppWriter bättre än Uppläsaren. Behöver eleven stavningsstöd finns ClaroRead med stavning eller IntoWords. Uppläsaren passar när texten inte får lämna datorn eller när du vill börja utan kostnad.'),
 ]
 
 MONTHS_SV = ['januari','februari','mars','april','maj','juni','juli','augusti','september','oktober','november','december']
@@ -242,7 +259,7 @@ PAGES = {
 <div class="box">Tjänster för text till tal på nätet skickar ofta texten till en server. Uppläsaren gör hela jobbet på din egen dator.</div>
 {faq_html(TTT_FAQ)}""",
     faq=TTT_FAQ,
-    btns=[('Läs upp text nu', '/'), ('Talsyntes på svenska', '/talsyntes'), ('Läs upp PDF', '/las-upp-pdf'), ('Text från bild', '/text-fran-bild'), ('Gör ljudfil av text', '/ai-rost'), ('Hjälpmedel vid dyslexi', '/dyslexi'), ('Integritetspolicy', '/integritet')]),
+    btns=[('Läs upp text nu', '/'), ('Talsyntes på svenska', '/talsyntes'), ('Läs upp PDF', '/las-upp-pdf'), ('Bild till text', '/text-fran-bild'), ('Gör ljudfil av text', '/ai-rost'), ('Hjälpmedel vid dyslexi', '/dyslexi'), ('Integritetspolicy', '/integritet'), ('TorTalk, ClaroRead, AppWriter, IntoWords jämförda', '/talsyntes-jamforelse')]),
   '/dyslexi': dict(
     title='Hjälpmedel vid dyslexi: läs upp text på svenska | Uppläsaren',
     desc='Gratis hjälpmedel vid dyslexi: Uppläsaren läser upp svensk text och markerar ordet som läses. Texten lämnar aldrig datorn, så elevtexter kan läsas upp tryggt.',
@@ -260,7 +277,7 @@ PAGES = {
 <p>Som lärare kan du få elevtexter upplästa utan att texterna lämnar datorn. Inga elevtexter skickas till oss.</p>
 <p>Vill ni använda Uppläsaren på hela skolan? Vi tar fram en skollicens. Med den ska Uppläsaren vara förinstallerad på skolans datorer. Skolan ska också få en gemensam uttalslista för elevnamn. Skriv till <!--email_off-->{CFG.get('contactEmail')}<!--/email_off--> om ni vill veta mer. Ni kan också trycka på För skolor i Uppläsaren.</p>""",
     faq=DYS_FAQ,
-    btns=[('Läs upp text nu', '/'), ('Text till tal på svenska', '/text-till-tal'), ('Extra anpassningar i skolan', '/extra-anpassningar'), ('Talsyntes på svenska', '/talsyntes'), ('Integritetspolicy', '/integritet'), ('Text från bild', '/text-fran-bild')]),
+    btns=[('Läs upp text nu', '/'), ('Text till tal på svenska', '/text-till-tal'), ('Extra anpassningar i skolan', '/extra-anpassningar'), ('Talsyntes på svenska', '/talsyntes'), ('Integritetspolicy', '/integritet'), ('Bild till text', '/text-fran-bild'), ('TorTalk, ClaroRead, AppWriter, IntoWords jämförda', '/talsyntes-jamforelse')]),
   '/talsyntes': dict(
     title='Talsyntes på svenska: så fungerar det | Uppläsaren',
     desc='Talsyntes gör om skriven text till tal. Så fungerar svensk talsyntes, var den finns och hur du provar den gratis i webbläsaren utan att texten lämnar datorn.',
@@ -278,7 +295,7 @@ PAGES = {
 <div class="box">Uppläsaren markerar ordet som läses, har läsläge med läslinjal och kan spara uppläsningen som ljudfil.</div>
 {faq_html(TAL_FAQ)}""",
     faq=TAL_FAQ,
-    btns=[('Prova talsyntes nu', '/'), ('Text till tal på svenska', '/text-till-tal'), ('Gör ljudfil av text', '/ai-rost'), ('Läs upp PDF', '/las-upp-pdf'), ('Extra anpassningar i skolan', '/extra-anpassningar')]),
+    btns=[('Prova talsyntes nu', '/'), ('Text till tal på svenska', '/text-till-tal'), ('Gör ljudfil av text', '/ai-rost'), ('Läs upp PDF', '/las-upp-pdf'), ('Extra anpassningar i skolan', '/extra-anpassningar'), ('TorTalk, ClaroRead, AppWriter, IntoWords jämförda', '/talsyntes-jamforelse')]),
   '/extra-anpassningar': dict(
     title='Extra anpassningar: talsyntes i skolan | Uppläsaren',
     desc='Uppläsning med talsyntes kan användas som extra anpassning i skolan. Uppläsaren är gratis, utan konto, och texten lämnar aldrig datorn.',
@@ -334,34 +351,38 @@ PAGES = {
 <p>Ord som är avstavade vid radslut sätts ihop igen, så att de läses som hela ord. Är texten uppdelad i spalter eller tabeller kan ordningen ibland bli fel. Är PDF:en inskannad läses sidorna med bildläsaren.</p>
 {faq_html(PDF_FAQ)}""",
     faq=PDF_FAQ,
-    btns=[('Öppna en PDF nu', '/'), ('Text från bild', '/text-fran-bild'), ('Text till tal på svenska', '/text-till-tal'), ('Gör ljudfil av text', '/ai-rost'), ('Talsyntes på svenska', '/talsyntes')]),
+    btns=[('Öppna en PDF nu', '/'), ('Bild till text', '/text-fran-bild'), ('Text till tal på svenska', '/text-till-tal'), ('Gör ljudfil av text', '/ai-rost'), ('Talsyntes på svenska', '/talsyntes')]),
   '/text-fran-bild': dict(
     title='Bild till text – få text från bild, gratis | Uppläsaren',
     desc='Gör om en bild eller skärmbild till text. Lyssna på texten på svenska eller kopiera den. Gratis och utan konto. Bilden lämnar aldrig datorn.',
     h1='Bild till text: få texten uppläst eller kopierad',
-    body=f"""<p class="lead">Klistra in en skärmbild eller öppna en bild i Uppläsaren, så görs bilden om till text. Sedan kan du lyssna på texten eller kopiera den. Det är gratis, och bilden lämnar aldrig datorn.</p>
+    body=f"""<p class="lead">Klistra in en skärmbild eller öppna ett foto i Uppläsaren, så görs bilden om till text (OCR). Sedan kan du kopiera texten eller få den uppläst på svenska. Det är gratis, och bilden lämnar aldrig datorn.</p>
 <h2>Så får du text från en bild</h2>
 <ol>
-<li>Ta en skärmbild med Windows + Skift + S, eller ta ett foto av texten.</li>
-<li>Öppna upplasaren.se och tryck på Klistra in skärmbild. En bildfil öppnar du med Öppna fil eller drar in i rutan.</li>
+<li>Ta en skärmbild av texten. I Windows trycker du Windows + Skift + S. På Mac trycker du Ctrl + Skift + Cmd + 4. På Chromebook trycker du Ctrl + Skift + Visa fönster.</li>
+<li>Öppna upplasaren.se och tryck på Klistra in skärmbild. Ett foto eller en bildfil öppnar du med Öppna fil.</li>
 <li>Texten i bilden läses in i rutan. Läs igenom den och tryck på Läs upp. Du kan också markera texten och kopiera den.</li>
 </ol>
+<div class="btns"><a class="btn primary" href="/">Läs text i en bild nu</a></div>
 <p>Rader som bryts i bilden sätts ihop, så att uppläsningen flyter bättre. En rubrik på egen rad får stå kvar. Avstavade ord sätts ihop igen.</p>
 <div class="box">Tjänster som gör om bild till text skickar ofta bilden till en server. I Uppläsaren läses bilden i din egen webbläsare.</div>
 {faq_html(IMG_FAQ)}""",
     faq=IMG_FAQ,
-    btns=[('Läs text i en bild nu', '/'), ('Läs upp PDF', '/las-upp-pdf'), ('Text till tal på svenska', '/text-till-tal'), ('Hjälpmedel vid dyslexi', '/dyslexi')]),  '/talsyntes-jamforelse': dict(
-    title='TorTalk, ClaroRead, AppWriter, IntoWords: pris, jämförelse',
-    desc='Talsyntes för svenska: TorTalk, ClaroRead, AppWriter, IntoWords jämförda. Pris, plattformar, uppläsning av bilder. Med källor och datum. Uppläsaren är ett gratis alternativ.',
-    h1='Talsyntes jämförd: TorTalk, ClaroRead, AppWriter, IntoWords',
-    body=f"""<p class="lead cmpOld">TorTalk är den enda av de fyra talsynteserna som visar pris för privatpersoner: 69 kronor i månaden för Windows eller Mac, 29 kronor i månaden för mobilapparna. IntoWords ger pris i en offert. För ClaroRead samt AppWriter hittade vi inget pris. Uppläsaren är gratis och läser upp svensk text utan att texten lämnar datorn.</p>
+    btns=[('Läs text i en bild nu', '/'), ('Läs upp PDF', '/las-upp-pdf'), ('Text till tal på svenska', '/text-till-tal'), ('Hjälpmedel vid dyslexi', '/dyslexi')],
+    shot=('bild-till-text.jpg', 'Uppläsarens startläge med knapparna Klistra in text, Klistra in skärmbild, Prova med exempeltext och Öppna fil.', 'Tryck på Klistra in skärmbild, så läses texten i bilden in.')),  '/talsyntes-jamforelse': dict(
+    title='TorTalk, ClaroRead, AppWriter, IntoWords, Stava Rex: pris',
+    desc='TorTalk, ClaroRead, AppWriter och IntoWords jämförda: pris, plattformar, bildläsning. Stava Rex förklarat. Med källor och datum. Uppläsaren är ett gratis alternativ.',
+    h1='Talsyntes jämförd: TorTalk, ClaroRead, AppWriter och IntoWords',
+    body=f"""<p class="lead">TorTalk är den enda av de fyra talsynteserna som visar pris för privatpersoner: 69 kronor i månaden för Windows eller Mac, 29 kronor i månaden för mobilapparna. IntoWords ger pris i en offert. För ClaroRead och AppWriter hittade vi inget pris. Uppläsaren är gratis och läser upp svensk text utan att texten lämnar datorn.</p>
+<div class="box">Vi som har skrivit sidan har gjort Uppläsaren. Därför har varje uppgift om de andra programmen en källa och ett datum. Ser du ett fel? Skriv till {CFG['contactEmail']}, så rättar vi det.</div>
+<div class="box" id="cmpWarn" hidden>Uppgifterna om de andra programmen är äldre än 90 dagar. Kontrollera priser direkt hos leverantörerna.</div>
 <h2 class="cmpOld">Programmen jämförda</h2>
 {cmp_html()}
 <h2>När passar ett annat program bättre?</h2>
 <ul>
 <li>Behöver du ordförslag eller tal till text passar AppWriter bättre. Behöver du stavningsstöd finns ClaroRead med stavning samt IntoWords. Uppläsaren läser bara upp.</li>
-<li>Vill du ha en app i mobilen finns TorTalk samt IntoWords för iPhone och Android. AppWriter finns för iPhone och iPad.</li>
-<li>Vill du ha ett installerat program som fungerar utan nät finns IntoWords för Windows samt Mac.</li>
+<li>Vill du ha en app i mobilen finns TorTalk och IntoWords. Båda finns för iPhone och Android. AppWriter finns för iPhone och iPad.</li>
+<li>Vill du ha ett installerat program som fungerar utan nät finns IntoWords för Windows och Mac.</li>
 <li>Behöver du andra språk än svenska har TorTalk många fler röster.</li>
 <li>Har skolan eller högskolan redan en licens är det oftast enklast att använda den.</li>
 </ul>
@@ -371,10 +392,15 @@ PAGES = {
 <li>När du vill börja direkt utan konto, installation eller kostnad.</li>
 <li>På Chromebook och andra datorer där du inte kan installera program.</li>
 </ul>
-<div class="cmpOld">{faq_html(CMP_FAQ)}</div>
+<h2>För skolans IT-avdelning</h2>
+<p>Uppläsaren kräver inget konto. Ingen text skickas till oss, så det finns inga elevuppgifter hos oss. Källkoden är öppen, så att skolans IT-avdelning kan kontrollera det själv. Prova också så här: hämta rösten, stäng av internet, läs upp en text.</p>
+<div class="btns"><a class="btn" href="/integritet">Integritetspolicy</a><a class="btn" href="{CFG['sourceUrl']}" rel="noopener">Källkod på GitHub</a></div>
+<h2>Vad är Stava Rex?</h2>
+<p>Stava Rex är ett stavningsprogram för svenska. Det kommer från samma leverantör som ClaroRead och AppWriter. Programmet finns för Windows, Mac, Google Dokument och som tillägg i Word. Det är ingen talsyntes.</p>
+{faq_html(CMP_FAQ)}
 <p class="muted">Källor: TorTalk (tortalk.se), Everway (everway.com/sv-se, shop.oribi.se), Vitec MV (vitec-mv.com/se), Chrome Web Store, App Store, Eskilstuna kommun, Högskolan i Borås (hb.se), Stockholms universitet (su.se), Karlstads universitet (kau.se). Kontrollerat den 10 december 2026.</p>""",
     faq=CMP_FAQ,
-    btns=[('Prova Uppläsaren gratis', '/'), ('Extra anpassningar i skolan', '/extra-anpassningar'), ('Hjälpmedel vid dyslexi', '/dyslexi'), ('Text från bild', '/text-fran-bild')]),
+    btns=[('Prova Uppläsaren gratis', '/'), ('Talsyntes på svenska', '/talsyntes'), ('Extra anpassningar i skolan', '/extra-anpassningar'), ('Hjälpmedel vid dyslexi', '/dyslexi'), ('Bild till text', '/text-fran-bild')]),
 }
 
 def llms():

@@ -19,6 +19,7 @@
 <meta property="og:url" content="https://upplasaren.se/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="sv_SE">
+<meta property="og:image" content="https://upplasaren.se/img/upplasaren.jpg">
 <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Organization", "@id": "https://upplasaren.se/#org", "name": "Uppläsaren", "url": "https://upplasaren.se/", "description": "Uppläsaren läser upp svensk text med naturlig röst direkt i webbläsaren, gratis och utan att texten lämnar datorn.", "legalName": "F. Rodin Lead Generation \u0026 Marketing AB", "email": "kontakt@upplasaren.se"}, {"@type": "WebApplication", "@id": "https://upplasaren.se/#app", "name": "Uppläsaren", "url": "https://upplasaren.se/", "description": "Uppläsaren läser upp svensk text med naturlig röst direkt i webbläsaren, gratis och utan att texten lämnar datorn.", "applicationCategory": "UtilitiesApplication", "operatingSystem": "Any", "browserRequirements": "Uppdaterad webbläsare, till exempel Chrome eller Edge", "inLanguage": "sv", "isAccessibleForFree": true, "publisher": {"@id": "https://upplasaren.se/#org"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "SEK"}}]}</script>
 <meta name="msvalidate.01" content="8EF3C985B286165476D7423E0E313062">
 <style>
@@ -323,6 +324,8 @@
   <div class="dlgBtns guideBtns">
     <a class="linkBtn" href="/text-till-tal">Text till tal på svenska</a>
     <a class="linkBtn" href="/dyslexi">Hjälpmedel vid dyslexi</a>
+    <a class="linkBtn" href="/text-fran-bild">Bild till text</a>
+    <a class="linkBtn" href="/talsyntes-jamforelse">Talsyntes jämförd</a>
     <a class="linkBtn" href="/integritet">Integritetspolicy</a>
   </div>
   <div class="dlgBtns">
@@ -761,7 +764,7 @@ try {
   const dl = $('dl'), dlText = $('dlText'), dlBtn = $('dlBtn'), dlBar = $('dlBar');
   const HF = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/';
   const TEST = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) && window.UPPLASAREN_TEST || null;   // bara vid automatiska tester, aldrig på webben
-  const CONFIG = {"contactEmail": "kontakt@upplasaren.se", "sourceUrl": "https://github.com/upplasaren/upplasaren", "statsUrl": "", "statsKey": "", "voiceSource": "self", "description": "Uppläsaren läser upp svensk text med naturlig röst direkt i webbläsaren, gratis och utan att texten lämnar datorn.", "siteUrl": "https://upplasaren.se", "priceDate": "8 december 2026", "indexNowKey": "e41da18a429495aec4eddacd6a582e75", "bingVerify": "8EF3C985B286165476D7423E0E313062"};
+  const CONFIG = {"contactEmail": "kontakt@upplasaren.se", "sourceUrl": "https://github.com/upplasaren/upplasaren", "statsUrl": "", "statsKey": "", "voiceSource": "self", "description": "Uppläsaren läser upp svensk text med naturlig röst direkt i webbläsaren, gratis och utan att texten lämnar datorn.", "siteUrl": "https://upplasaren.se", "priceDate": "11 december 2026", "indexNowKey": "e41da18a429495aec4eddacd6a582e75", "bingVerify": "8EF3C985B286165476D7423E0E313062"};
   // På webben (http/https) med rösterna uppladdade bredvid sidan: hämta dem därifrån automatiskt. Som lokal fil: Hugging Face.
   const SELF_HOSTED = CONFIG.voiceSource === 'self' && /^https?:$/.test(location.protocol);
   // Anonym räkning: bara händelsens namn skickas, aldrig text eller något som identifierar besökaren.
