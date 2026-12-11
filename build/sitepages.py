@@ -167,26 +167,31 @@ CMP = [
   dict(id='upp', name='Uppläsaren', chip='Texten lämnar aldrig datorn',
        priv='Gratis, utan konto', school='Webbversionen är gratis. En skollicens med förinstallation är på väg.', plat='Webbläsaren (Chrome, Edge), även på Chromebook',
        lang='Svenska (två röster)', write='Nej', img='Ja, även inskannade PDF:er',
+       where='I webbläsaren på din dator. Fungerar utan internet när rösten är hämtad.',
        more='Rösten hämtas en gång (cirka 60 MB). Läser inte upp direkt i Word eller på webbsidor. Ett tillägg för Chrome är på väg. Ingen mobilapp.', url='/', src=[]),
   dict(id='tt', name='TorTalk', chip='Öppna priser för privatpersoner',
        priv='69 kr/mån för Windows eller Mac (upp till tre enheter). 29 kr/mån för mobilapparna.', school='Skola eller företag: pris efter organisationens storlek. På jobbet 950 kr per år och enhet, eller offert.',
        plat='Windows, Mac, iPhone, iPad, Android', lang='60 röster på 20 språk', write='Framgår inte av sajten', img='Ja',
+       where='Framgår inte av sajten',
        more='Ingen bindningstid. Första månaden på dator kostar 9 kr.',
        url='https://tortalk.se/', src=[('Högskolan i Borås', 'https://www.hb.se/en/student/support/it-office/software/tortalk/')]),
   dict(id='cr', name='ClaroRead', chip='Gratis för studenter på flera lärosäten',
        priv='Inget pris på leverantörens svenska sajt', school='Kontakta leverantören för pris',
        plat='Windows, Mac', lang='Framgår inte av sajten', write='Finns i en version med stavning', img='Ja, i ClaroRead Plus: gör tryckta dokument och bild-PDF:er uppläsbara',
+       where='Installerade röster fungerar utan internet. Onlineröster kräver internet.',
        more='Leverantören säljer också LexiFlow, ett verktygsfält för läsning och skrivning.',
-       url='https://www.everway.com/sv-se/kundsupport/ladda-ner-claro/', src=[('leverantörens webbutik (LexiFlow)', 'https://shop.oribi.se/produkter/lexiflow/'), ('Karlstads universitet', 'https://www.kau.se/en/library/writing-referencing/writing-support/writing-support/claroread-plus'), ('Stockholms universitet', 'https://www.su.se/utbildning/it-for-studenter/licenser-och-program/claroread')]),
+       url='https://www.everway.com/sv-se/kundsupport/ladda-ner-claro/', src=[('ClaroReads support om internet', 'https://support.texthelp.com/help/pdfexport/id/631f05792b049d45701deb51'), ('leverantörens webbutik (LexiFlow)', 'https://shop.oribi.se/produkter/lexiflow/'), ('Karlstads universitet', 'https://www.kau.se/en/library/writing-referencing/writing-support/writing-support/claroread-plus'), ('Stockholms universitet', 'https://www.su.se/utbildning/it-for-studenter/licenser-och-program/claroread')]),
   dict(id='aw', name='AppWriter', chip='Tillägg för Chrome och Edge',
        priv='Inget pris hittat', school='Licens via skolan, till exempel i Eskilstuna kommun',
        plat='Tillägg för Chrome, Edge, Word och Outlook. iPhone, iPad', lang='Framgår inte av sajten', write='Ordförslag, tal till text', img='Ja',
+       where='Framgår inte. Tillägget uppger i Chrome Web Store att det hanterar personuppgifter och användaraktivitet.',
        more='Appen kräver inloggning.',
        url='https://chromewebstore.google.com/detail/appwriter-cloud/lokadhdaghfjbmailhhenifjejpokche', src=[('App Store', 'https://apps.apple.com/se/app/appwriter/id557545530'), ('Eskilstuna kommun', 'https://eskilstuna.se/download/18.4d515a0c188bd8b933b1e863/1712905595271/AppWriter%20talsyntes.pdf')]),
   dict(id='iw', name='IntoWords', chip='Fungerar offline i Windows och Mac',
        priv='Offert via beställningsformulär', school='Offert via beställningsformulär',
        plat='Windows, Mac, Chrome- och Edge-tillägg, iPhone, iPad, Android', lang='Framgår inte av sajten', write='Stöd för att skriva och stava', img='Framgår inte av produktsidan',
-       more='Tillägget för Chrome och Edge är molnbaserat.',
+       where='Programmen för Windows och Mac fungerar offline. Tillägget för Chrome och Edge är molnbaserat.',
+       more='',
        url='https://www.vitec-mv.com/se/program/intowords/', src=[('Beställ', 'https://www.vitec-mv.com/se/bestaell/')]),
 ]
 
@@ -205,7 +210,8 @@ def cmp_html():
 <dt>Språk</dt><dd>{e(c['lang'])}</dd>
 <dt>Skrivstöd</dt><dd>{e(c['write'])}</dd>
 <dt>Läser text i bilder</dt><dd>{e(c['img'])}</dd>
-<dt>Övrigt</dt><dd>{e(c['more'])}</dd>
+<dt>Var läses texten upp?</dt><dd>{e(c['where'])}</dd>
+{f"<dt>Övrigt</dt><dd>{e(c['more'])}</dd>" if c['more'] else ''}
 </dl>
 <div class="pb">{go}{src}</div>
 </article>""")
@@ -237,7 +243,7 @@ def cmp_html():
 CMP_FAQ = [
     ('Vad kostar TorTalk?', 'TorTalk kostar 69 kronor i månaden för Windows eller Mac, upp till tre enheter. Mobilapparna kostar 29 kronor i månaden. På jobbet kostar en licens 950 kronor per år och enhet. Skolor och företag får pris efter organisationens storlek.'),
     ('Är TorTalk gratis?', 'Nej. Första månaden på dator kostar 9 kronor, sedan 69 kronor i månaden. Studenter kan ofta få programmet gratis via sitt lärosäte.'),
-    ('Finns det ett gratis alternativ till TorTalk?', 'Ja. Uppläsaren är gratis och läser upp svensk text i webbläsaren. Den har bara svenska röster och ingen mobilapp.'),
+    ('Finns det ett gratis alternativ till TorTalk?', 'Ja. Uppläsaren är gratis och läser upp svensk text i webbläsaren. Den har bara svenska röster och ingen mobilapp. Word, Edge, Chromebook och iPad har också inbyggd uppläsning.'),
     ('Vad kostar ClaroRead, AppWriter och IntoWords?', 'Vi hittade inget pris för något av dem. IntoWords ger pris i en offert, även till privatpersoner. Leverantören bakom ClaroRead säljer verktygsfältet LexiFlow till privatpersoner för 2 118,75 kronor per år inklusive moms.'),
     ('Vilken talsyntes fungerar på Chromebook?', 'Uppläsaren fungerar i webbläsaren på Chromebook. AppWriter och IntoWords finns som tillägg för Chrome.'),
     ('Kan jag få TorTalk eller ClaroRead gratis som student?', 'Det kan du på flera lärosäten. Högskolan i Borås ger studenter båda programmen för egen dator. Stockholms universitet ger ClaroRead. Fråga på ditt lärosäte.'),
@@ -386,6 +392,15 @@ PAGES = {
 <li>Behöver du andra språk än svenska har TorTalk många fler röster.</li>
 <li>Har skolan eller högskolan redan en licens är det oftast enklast att använda den.</li>
 </ul>
+<h2>Det som redan finns i datorn</h2>
+<p>Många datorer har gratis uppläsning inbyggd. Prova den gärna först.</p>
+<ul>
+<li>Word: Läs upp samt Avancerad läsare finns i Office 2019, Office 2021 och Microsoft 365.</li>
+<li>Edge: Läs upp läser webbsidor högt.</li>
+<li>Chromebook: Välj för att läsa upp slås på under Hjälpmedel i inställningarna.</li>
+<li>iPad och iPhone: Läs upp markering finns under Hjälpmedel, Talat innehåll.</li>
+</ul>
+<p>De mest naturliga rösterna i Word, Edge och Chromebook kräver internet. På Chromebook skickas den markerade texten till Google när du använder en naturlig röst.</p>
 <h2>När passar Uppläsaren?</h2>
 <ul>
 <li>När texten inte får lämna datorn, till exempel elevtexter, prov eller avtal.</li>
@@ -398,7 +413,7 @@ PAGES = {
 <h2>Vad är Stava Rex?</h2>
 <p>Stava Rex är ett stavningsprogram för svenska. Det kommer från samma leverantör som ClaroRead och AppWriter. Programmet finns för Windows, Mac, Google Dokument och som tillägg i Word. Det är ingen talsyntes.</p>
 {faq_html(CMP_FAQ)}
-<p class="muted">Källor: TorTalk (tortalk.se), Everway (everway.com/sv-se, shop.oribi.se), Vitec MV (vitec-mv.com/se), Chrome Web Store, App Store, Eskilstuna kommun, Högskolan i Borås (hb.se), Stockholms universitet (su.se), Karlstads universitet (kau.se). Kontrollerat den 10 december 2026.</p>""",
+<p class="muted">Källor: TorTalk (tortalk.se), Everway (everway.com/sv-se, shop.oribi.se), Vitec MV (vitec-mv.com/se), Chrome Web Store, App Store, Eskilstuna kommun, Högskolan i Borås (hb.se), Stockholms universitet (su.se), Karlstads universitet (kau.se), ClaroReads support (support.texthelp.com), Microsoft support, Googles hjälp för Chromebook, Apples användarhandbok för iPad. Kontrollerat den 10–11 december 2026.</p>""",
     faq=CMP_FAQ,
     btns=[('Prova Uppläsaren gratis', '/'), ('Talsyntes på svenska', '/talsyntes'), ('Extra anpassningar i skolan', '/extra-anpassningar'), ('Hjälpmedel vid dyslexi', '/dyslexi'), ('Bild till text', '/text-fran-bild')]),
 }
